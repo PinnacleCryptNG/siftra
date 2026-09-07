@@ -8,17 +8,17 @@ export function Conclusion({
   subject?: string | null;
 }) {
   return (
-    <section className="space-y-3">
+    <section className="space-y-3 border border-border bg-card px-5 py-5">
       <header>
-        <p className="font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">
+        <p className="font-mono text-[10px] font-medium tracking-[0.18em] text-muted-foreground uppercase">
           1 · Investigation conclusion
         </p>
         <h2 className="mt-1 text-xl font-medium tracking-tight">
-          {subject ? `What we can conclude about ${subject}` : "What we can conclude"}
+          {subject ? `What can be concluded about ${subject}` : "What can be concluded"}
         </h2>
       </header>
       {answer ? (
-        <p className="max-w-3xl text-[14px] leading-7 whitespace-pre-wrap text-foreground/90">
+        <p className="max-w-3xl text-[15px] leading-7 whitespace-pre-wrap text-foreground">
           {answer}
         </p>
       ) : (

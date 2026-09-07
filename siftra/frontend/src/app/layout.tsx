@@ -19,7 +19,7 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "Siftra — Investigation desk",
   description:
-    "Siftra investigates crypto assets before you act. Live evidence, verified signals, and explicit limits.",
+    "Ask a question. Siftra retrieves evidence, verifies what actually matters, and tells you what can genuinely be concluded.",
 };
 
 export default function RootLayout({

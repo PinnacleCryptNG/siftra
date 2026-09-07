@@ -36,7 +36,7 @@ export function isCapabilityLimited(result: InvestigationResult | null): boolean
 
 export const EXAMPLE_PROMPTS = [
   "What actually matters with BNB right now?",
+  "What's happening with PEPE?",
+  "Why did this token pump?",
   "Is this token safe to interact with?",
-  "Why did this token move 30%?",
-  "What does this contract look like?",
 ] as const;

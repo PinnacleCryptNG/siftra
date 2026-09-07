@@ -35,15 +35,15 @@ export function QueryBar({ value, onChange, onSubmit, disabled, onExample }: Pro
               htmlFor="siftra-query"
               className="mb-1.5 block font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase"
             >
-              Investigate
+              Ask a question
             </label>
             <Textarea
               id="siftra-query"
               value={value}
               disabled={disabled}
               rows={2}
-              placeholder="BNB, a 0x contract, or a question such as “What actually matters with BNB right now?”"
-              className="min-h-[72px] resize-none rounded-md border-border bg-background font-mono text-[13px] leading-relaxed"
+              placeholder="What actually matters with BNB right now?"
+              className="min-h-[72px] resize-none rounded-sm border-border bg-background font-mono text-[13px] leading-relaxed"
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -56,7 +56,7 @@ export function QueryBar({ value, onChange, onSubmit, disabled, onExample }: Pro
           <Button
             type="submit"
             disabled={disabled || value.trim() === ""}
-            className="h-10 shrink-0 rounded-md px-5 font-medium tracking-wide"
+            className="h-10 w-full shrink-0 rounded-sm px-5 font-medium tracking-wide lg:w-auto"
           >
             {disabled ? "Investigating…" : "Investigate"}
           </Button>

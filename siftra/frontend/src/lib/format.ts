@@ -112,3 +112,53 @@ export function evidenceValue(ev: Evidence | null | undefined): string {
 export function metricLabel(metric: string): string {
   return metric.replaceAll("_", " ");
 }
+
+export function formatAttention(value: unknown): string {
+  if (!isPresent(value)) return unavailable();
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return unavailable();
+  return n.toFixed(3);
+}
+
+export function statusColor(status?: string): string {
+  const s = (status ?? "").toLowerCase();
+  if (s === "confirmed") return "text-teal-300/90";
+  if (s === "weakened") return "text-amber-300/90";
+  if (s === "rejected" || s === "failed") return "text-rose-300/80";
+  return "text-muted-foreground";
+}
+
+export function confidenceColor(confidence?: string): string {
+  const c = (confidence ?? "").toUpperCase();
+  if (c === "HIGH") return "text-teal-300/90";
+  if (c === "MEDIUM") return "text-amber-200/90";
+  if (c === "LOW") return "text-muted-foreground";
+  return "text-muted-foreground";
+}
+
+export function formatEvidenceCurrent(ev: Evidence): string {
+  const metric = ev.metric ?? "";
+  if (
+    metric === "price_usd" ||
+    metric === "recent_price_window" ||
+    metric.endsWith("_usd") ||
+    metric.includes("price")
+  ) {
+    return formatUsd(ev.currentValue);
+  }
+  if (metric === "holders") return formatInteger(ev.currentValue);
+  if (metric === "security_audit") {
+    return isPresent(ev.currentValue) ? String(ev.currentValue) : unavailable();
+  }
+  return evidenceValue(ev);
+}
+
+export function formatEvidenceComparison(ev: Evidence): string {
+  const metric = ev.metric ?? "";
+  if (metric === "recent_price_window" || metric.includes("price") || metric.endsWith("_usd")) {
+    return formatUsd(ev.comparisonValue);
+  }
+  if (typeof ev.comparisonValue === "number") return formatNumber(ev.comparisonValue);
+  if (typeof ev.comparisonValue === "string") return ev.comparisonValue || unavailable();
+  return unavailable();
+}

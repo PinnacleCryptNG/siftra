@@ -9,7 +9,7 @@ import {
 
 function Cell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border border-border bg-card/30 px-3 py-2">
+    <div className="bg-background px-3 py-2">
       <p className="font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
         {label}
       </p>
@@ -33,7 +33,7 @@ export function MarketSnapshot({ evidence }: { evidence: Evidence[] }) {
     return (
       <section className="space-y-2">
         <p className="font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">
-          5 · Market snapshot
+          5 · Market context
         </p>
         <p className="text-[13px] text-muted-foreground">
           No market evidence was returned for this investigation.
@@ -46,14 +46,14 @@ export function MarketSnapshot({ evidence }: { evidence: Evidence[] }) {
     <section className="space-y-3">
       <header>
         <p className="font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">
-          5 · Market snapshot
+          5 · Market context
         </p>
-        <h2 className="mt-1 text-lg font-medium">Live values from retrieved evidence</h2>
+        <h2 className="mt-1 text-base font-medium">Supporting market values</h2>
         <p className="text-[12px] text-muted-foreground">
-          Supporting context only. Missing fields show Unavailable — never zero-filled.
+          Context only — not the investigation conclusion. Missing fields show Unavailable.
         </p>
       </header>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-px overflow-hidden border border-border bg-border md:grid-cols-3">
         <Cell label="Price" value={formatUsd(price?.currentValue)} />
         <Cell label="24h change" value={formatPct(price?.change)} />
         <Cell label="24h volume" value={formatUsd(volume?.currentValue, true)} />

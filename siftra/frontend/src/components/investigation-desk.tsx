@@ -8,6 +8,7 @@ import { EventLog } from "@/components/event-log";
 import { AmbiguityPicker } from "@/components/ambiguity-picker";
 import { CapabilityState, ErrorState } from "@/components/status-panels";
 import { Conclusion } from "@/components/conclusion";
+import { WhatMatters, pickDominantFinding } from "@/components/what-matters";
 import { FindingsList } from "@/components/findings-list";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { MarketSnapshot } from "@/components/market-snapshot";
@@ -29,13 +30,19 @@ export function InvestigationDesk() {
   const [result, setResult] = useState<InvestigationResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [startedAt, setStartedAt] = useState(0);
-  const [highlightedIds, setHighlightedIds] = useState<string[]>([]);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [backendUp, setBackendUp] = useState<boolean | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     checkBackendHealth().then(setBackendUp);
+  }, []);
+
+  const selectFinding = useCallback((id: string, _evidenceIds: string[]) => {
+    setSelectedFindingId(id);
+    document
+      .getElementById("evidence-panel")
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, []);
 
   const run = useCallback(async (input: string, selectedContract?: string | null) => {
@@ -48,7 +55,6 @@ export function InvestigationDesk() {
 
     setError(null);
     setResult(null);
-    setHighlightedIds([]);
     setSelectedFindingId(null);
     setStartedAt(Date.now());
     setPhase("waiting");
@@ -70,6 +76,9 @@ export function InvestigationDesk() {
         });
         setPhase("error");
       } else {
+        const findings = next.rankedFindings ?? [];
+        const dominant = pickDominantFinding(findings) ?? findings[0] ?? null;
+        setSelectedFindingId(dominant?.id ?? null);
         setPhase("result");
       }
     } catch (err) {
@@ -99,14 +108,13 @@ export function InvestigationDesk() {
   const rejected = (result?.signals ?? []).filter((s) => s.status === "rejected");
 
   return (
-    <div className="flex min-h-full flex-col bg-background">
+    <div className="flex min-h-full flex-col overflow-x-hidden bg-background">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[1400px] items-start justify-between gap-4 px-4 py-3 md:px-6">
-          <div>
+          <div className="min-w-0">
             <p className="font-mono text-[11px] tracking-[0.28em] text-foreground">SIFTRA</p>
-            <p className="mt-0.5 text-[12px] text-muted-foreground">
-              What real-world asset is being investigated, what evidence matters,
-              and what can we actually conclude?
+            <p className="mt-0.5 max-w-xl text-[12px] leading-5 text-muted-foreground">
+              Ask a question. Retrieve evidence. Verify what matters. Conclude only what the evidence supports.
             </p>
           </div>
           <div className="shrink-0 text-right">
@@ -134,7 +142,7 @@ export function InvestigationDesk() {
         }}
       />
 
-      <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-8 px-4 py-6 md:px-6">
+      <main className="mx-auto flex w-full min-w-0 max-w-[1100px] flex-1 flex-col gap-8 px-4 py-6 md:px-6">
         {phase === "idle" ? <EmptyState /> : null}
 
         {phase === "waiting" ? <WaitingState startedAt={startedAt} /> : null}
@@ -159,99 +167,89 @@ export function InvestigationDesk() {
         ) : null}
 
         {phase === "result" && result ? (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="flex min-w-0 flex-col gap-10">
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-[11px] tracking-[0.18em] text-muted-foreground uppercase">
-                    Observable investigation
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="rounded-md"
-                    onClick={() => {
-                      setPhase("idle");
-                      setResult(null);
-                    }}
-                  >
-                    New investigation
-                  </Button>
-                </div>
-                <EventLog events={result.events ?? []} />
-              </section>
-
-              <Conclusion
-                answer={result.answer}
-                status={result.status}
-                subject={result.subject}
-              />
-
-              <FindingsList
-                findings={result.rankedFindings ?? []}
-                rejected={rejected}
-                selectedId={selectedFindingId}
-                onSelect={(id, ids) => {
-                  setSelectedFindingId(id);
-                  setHighlightedIds(ids);
-                  document
-                    .getElementById(`evidence-${ids[0] ?? ""}`)
-                    ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          <div className="flex min-w-0 flex-col gap-8">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+                Investigation result
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="rounded-sm"
+                onClick={() => {
+                  setPhase("idle");
+                  setResult(null);
+                  setSelectedFindingId(null);
                 }}
-              />
-
-              <div className="lg:hidden">
-                <EvidencePanel
-                  evidence={result.evidence ?? []}
-                  highlightedIds={highlightedIds}
-                />
-              </div>
-
-              <MarketSnapshot evidence={result.evidence ?? []} />
-              <PriceChart candles={candles} inProgressLast={inProgressLast} />
-              <SecurityPanel
-                evidence={result.evidence ?? []}
-                limitations={result.limitations ?? []}
-              />
-              <LimitationsPanel limitations={result.limitations ?? []} />
-              <MetadataPanel
-                items={[
-                  {
-                    label: "Investigation ID",
-                    value: result.investigationId || unavailable(),
-                  },
-                  { label: "Subject", value: result.subject || unavailable() },
-                  { label: "Intent", value: result.intentClass || unavailable() },
-                  { label: "Provider", value: result.provider || unavailable() },
-                  {
-                    label: "Execution mode",
-                    value: result.executionMode || unavailable(),
-                  },
-                  {
-                    label: "Iterations",
-                    value:
-                      typeof result.iterations === "number"
-                        ? String(result.iterations)
-                        : unavailable(),
-                  },
-                  {
-                    label: "Investigated at",
-                    value: formatTime(result.investigatedAt),
-                  },
-                  { label: "Question", value: result.question || unavailable() },
-                ]}
-              />
+              >
+                New investigation
+              </Button>
             </div>
 
-            <aside className="hidden lg:block">
-              <div className="sticky top-4 space-y-6 border border-border bg-card/30 p-4">
-                <EvidencePanel
-                  evidence={result.evidence ?? []}
-                  highlightedIds={highlightedIds}
-                />
-              </div>
-            </aside>
+            <Conclusion
+              answer={result.answer}
+              status={result.status}
+              subject={result.subject}
+            />
+
+            <WhatMatters
+              findings={result.rankedFindings ?? []}
+              signals={result.signals ?? []}
+              selectedId={selectedFindingId}
+              onSelect={selectFinding}
+            />
+
+            <FindingsList
+              findings={result.rankedFindings ?? []}
+              rejected={rejected}
+              signals={result.signals ?? []}
+              selectedId={selectedFindingId}
+              onSelect={selectFinding}
+            />
+
+            <EvidencePanel
+              evidence={result.evidence ?? []}
+              findings={result.rankedFindings ?? []}
+              selectedFindingId={selectedFindingId}
+            />
+
+            <MarketSnapshot evidence={result.evidence ?? []} />
+            <PriceChart candles={candles} inProgressLast={inProgressLast} />
+            <SecurityPanel
+              evidence={result.evidence ?? []}
+              limitations={result.limitations ?? []}
+            />
+            <LimitationsPanel limitations={result.limitations ?? []} />
+
+            <EventLog events={result.events ?? []} />
+            <MetadataPanel
+              items={[
+                {
+                  label: "Investigation ID",
+                  value: result.investigationId || unavailable(),
+                },
+                { label: "Subject", value: result.subject || unavailable() },
+                { label: "Intent", value: result.intentClass || unavailable() },
+                { label: "Provider", value: result.provider || unavailable() },
+                {
+                  label: "Execution mode",
+                  value: result.executionMode || unavailable(),
+                },
+                {
+                  label: "Iterations",
+                  value:
+                    typeof result.iterations === "number"
+                      ? String(result.iterations)
+                      : unavailable(),
+                },
+                {
+                  label: "Investigated at",
+                  value: formatTime(result.investigatedAt),
+                },
+                { label: "Question", value: result.question || unavailable() },
+              ]}
+            />
           </div>
         ) : null}
       </main>

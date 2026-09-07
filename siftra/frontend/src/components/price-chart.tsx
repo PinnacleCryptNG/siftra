@@ -65,10 +65,10 @@ export function PriceChart({
           </p>
         ) : null}
       </header>
-      <div className="overflow-x-auto">
+      <div className="overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-[180px] w-full min-w-[480px] text-foreground"
+          className="h-[160px] w-full max-w-full text-foreground"
           role="img"
           aria-label="Recent price candles from retrieved evidence"
         >

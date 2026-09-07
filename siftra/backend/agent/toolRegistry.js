@@ -25,6 +25,9 @@ import {
 
 const SOURCE = "binance-web3";
 const CHAIN_IDS = ["1", "56", "8453", "CT_501"];
+// Ticker/name search always spans these chains so a single-chain first hit
+// cannot silently win. Address lookups may keep caller-supplied chain ids.
+const RESOLUTION_CHAIN_IDS = CHAIN_IDS.join(",");
 const KLINE_INTERVALS = [
   "1s", "1min", "3min", "5min", "15min", "30min",
   "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1m",
@@ -40,6 +43,142 @@ const addressArgs = {
     description: "Token contract address (native coins use the 0xeee... placeholder)",
   },
 };
+
+function num(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function addrEq(a, b) {
+  return String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
+}
+
+function isEvmAddress(value) {
+  return /^0x[a-fA-F0-9]{40}$/i.test(String(value ?? "").trim());
+}
+
+function isNative(token) {
+  return (token.tokenAddresses ?? []).some((a) => a.nativeAddressFlag === true);
+}
+
+export function summarizeSearchMatch(token) {
+  const liq = token.liquidity != null ? Number(token.liquidity) : null;
+  const cap = token.marketCap != null ? Number(token.marketCap) : null;
+  return {
+    symbol: token.symbol ?? null,
+    name: token.name ?? null,
+    chainId: token.chainId ?? null,
+    contractAddress: token.contractAddress ?? null,
+    marketCap: Number.isFinite(cap) ? cap : null,
+    liquidity: Number.isFinite(liq) ? liq : null,
+    holders: token.holders != null && Number.isFinite(Number(token.holders))
+      ? Number(token.holders)
+      : null,
+    native: isNative(token),
+  };
+}
+
+function sortByDepth(a, b) {
+  return num(b.liquidity) - num(a.liquidity) || num(b.marketCap) - num(a.marketCap);
+}
+
+// Evidence-driven unique vs ambiguous resolution. Never pick hits[0] just
+// because it arrived first. Exact contract addresses and a single native
+// coin of a matching ticker are unique; multiple same-ticker contracts are not.
+export function resolveSearchHits(hits, keyword, subject) {
+  const list = Array.isArray(hits) ? hits : [];
+  const kw = String(keyword ?? "").trim();
+  const subj = String(subject ?? kw).toUpperCase();
+
+  if (isEvmAddress(kw)) {
+    const hit =
+      list.find((t) => addrEq(t.contractAddress, kw)) ??
+      list.find((t) =>
+        (t.tokenAddresses ?? []).some((a) => addrEq(a.contractAddress, kw)),
+      ) ??
+      null;
+    return {
+      unique: Boolean(hit),
+      hit,
+      matches: hit ? [summarizeSearchMatch(hit)] : [],
+    };
+  }
+
+  const symbolMatches = list.filter(
+    (t) => String(t.symbol ?? "").toUpperCase() === subj,
+  );
+  const natives = symbolMatches.filter(isNative);
+  if (natives.length === 1) {
+    return {
+      unique: true,
+      hit: natives[0],
+      matches: [summarizeSearchMatch(natives[0])],
+    };
+  }
+  if (symbolMatches.length === 1) {
+    return {
+      unique: true,
+      hit: symbolMatches[0],
+      matches: [summarizeSearchMatch(symbolMatches[0])],
+    };
+  }
+  if (symbolMatches.length > 1) {
+    return {
+      unique: false,
+      hit: null,
+      matches: [...symbolMatches].sort(sortByDepth).slice(0, 8).map(summarizeSearchMatch),
+    };
+  }
+
+  const exactName = list.filter(
+    (t) => String(t.name ?? "").toUpperCase() === subj,
+  );
+  if (exactName.length === 1) {
+    return {
+      unique: true,
+      hit: exactName[0],
+      matches: [summarizeSearchMatch(exactName[0])],
+    };
+  }
+  if (exactName.length > 1) {
+    return {
+      unique: false,
+      hit: null,
+      matches: [...exactName].sort(sortByDepth).slice(0, 8).map(summarizeSearchMatch),
+    };
+  }
+
+  // Name-contains is only used when the query is long enough to be identifying
+  // and no exact symbol/name match exists. Unrelated search noise is not a match.
+  if (subj.length >= 3) {
+    const nameIncludes = list.filter((t) =>
+      String(t.name ?? "").toUpperCase().includes(subj),
+    );
+    if (nameIncludes.length === 1) {
+      return {
+        unique: true,
+        hit: nameIncludes[0],
+        matches: [summarizeSearchMatch(nameIncludes[0])],
+      };
+    }
+    if (nameIncludes.length > 1) {
+      return {
+        unique: false,
+        hit: null,
+        matches: [...nameIncludes].sort(sortByDepth).slice(0, 8).map(summarizeSearchMatch),
+      };
+    }
+  }
+
+  if (list.length === 1) {
+    return {
+      unique: true,
+      hit: list[0],
+      matches: [summarizeSearchMatch(list[0])],
+    };
+  }
+  return { unique: false, hit: null, matches: [] };
+}
 
 function evidenceCtx(subject, args, tool) {
   return {
@@ -68,28 +207,25 @@ const TOOLS = {
       required: ["keyword"],
     },
     async execute(args, ctx) {
-      const res = await searchToken(args.keyword, args.chainIds ?? undefined);
-      if (!res.ok) return { ok: false, error: res.error };
       const keyword = String(args.keyword ?? "").trim();
+      const chainIds = isEvmAddress(keyword)
+        ? (args.chainIds ?? undefined)
+        : RESOLUTION_CHAIN_IDS;
+      const res = await searchToken(keyword, chainIds);
+      if (!res.ok) return { ok: false, error: res.error };
       const subject = (ctx?.subject ?? keyword).toUpperCase();
       const hits = res.data ?? [];
-      const addrEq = (a, b) =>
-        String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
-      const hit =
-        hits.find((t) => addrEq(t.contractAddress, keyword)) ??
-        hits.find((t) =>
-          (t.tokenAddresses ?? []).some((a) =>
-            addrEq(a.contractAddress, keyword),
-          ),
-        ) ??
-        hits.find(
-          (t) =>
-            String(t.symbol ?? "").toUpperCase() === subject &&
-            (t.tokenAddresses ?? []).some((a) => a.nativeAddressFlag === true),
-        ) ??
-        hits.find((t) => String(t.symbol ?? "").toUpperCase() === subject) ??
-        null;
-      if (!hit) {
+      const { unique, hit, matches } = resolveSearchHits(hits, keyword, subject);
+      if (!unique || !hit) {
+        if (matches.length > 0) {
+          return {
+            ok: true,
+            unique: false,
+            matches,
+            evidence: [],
+            info: { assetResolutionStatus: "ambiguous" },
+          };
+        }
         return {
           ok: false,
           error: {
@@ -114,9 +250,7 @@ const TOOLS = {
             name: hit.name,
             symbol: hit.symbol,
             tokenId: hit.tokenId,
-            native: (hit.tokenAddresses ?? []).some(
-              (a) => a.nativeAddressFlag === true,
-            ),
+            native: isNative(hit),
             riskLevel: hit.riskLevel ?? null,
           },
         }),
@@ -124,6 +258,8 @@ const TOOLS = {
       ];
       return {
         ok: true,
+        unique: true,
+        matches,
         evidence,
         resolution: {
           chainId: hit.chainId,

@@ -50,6 +50,8 @@ const PHASE_INSTRUCTIONS = {
     "If unusedTools is empty, stop. " +
     "If contractAddress is already set, do not call search_token again. " +
     "If contractAddress is not set, call search_token first. " +
+    "Only call tools from unusedTools; do not invent tools. " +
+    "Do not call tools whose evidence type cannot answer the objective. " +
     'If the collected evidence is sufficient, respond with ONLY a JSON object: ' +
     '{"sufficient": boolean, "reason": string (one short, observable sentence)}.',
   final:
@@ -57,7 +59,8 @@ const PHASE_INSTRUCTIONS = {
     "Ground every statement in the verified findings, raw observations, and limitations provided — never invent values. " +
     "The deterministic verification results are authoritative; do not contradict or re-rank them. " +
     "If nothing significant was found, say so clearly. State limitations honestly. " +
-    "No investment advice, no price predictions, no hidden reasoning.",
+    "Never identify a wallet or whale as the cause of a move. Never confirm news or announcements. " +
+    "Never describe a LOW audit risk as safe. No investment advice, no price predictions, no hidden reasoning.",
 };
 
 // Map Siftra tool definitions to OpenAI function-calling format.

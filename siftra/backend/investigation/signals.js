@@ -9,6 +9,10 @@ export const THRESHOLDS = {
   move24hPct: 3, // |24h change| considered material
   deviationFromAvgPct: 2, // |latest close vs window average close|
   nearExtremePct: 0.5, // distance from window high/low
+  // Near-high/low is only a meaningful attention signal when the window range
+  // itself is material. A sub-1% range (typical stablecoin) makes "near both
+  // extremes" true of every print — reject rather than confirm.
+  minRangePctForExtremes: 1, // 2 × nearExtremePct
   volumeSpikeRatio: 2, // completed-candle volume vs window average
 };
 
@@ -92,6 +96,8 @@ export function buildSignalCandidates(measurements, evidenceIdsByMetric) {
       value: m.pctBelowWindowHigh,
       threshold: THRESHOLDS.nearExtremePct,
       unit: "%",
+      rangePct: m.windowRangePct,
+      minRangePct: THRESHOLDS.minRangePctForExtremes,
     },
   );
 
@@ -105,6 +111,8 @@ export function buildSignalCandidates(measurements, evidenceIdsByMetric) {
       value: m.pctAboveWindowLow,
       threshold: THRESHOLDS.nearExtremePct,
       unit: "%",
+      rangePct: m.windowRangePct,
+      minRangePct: THRESHOLDS.minRangePctForExtremes,
     },
   );
 
@@ -124,7 +132,14 @@ export function buildSignalCandidates(measurements, evidenceIdsByMetric) {
   return candidates;
 }
 
-function verdict({ mode, value, threshold }) {
+function verdict({ mode, value, threshold, rangePct, minRangePct }) {
+  if (
+    Number.isFinite(rangePct) &&
+    Number.isFinite(minRangePct) &&
+    rangePct < minRangePct
+  ) {
+    return "rejected";
+  }
   if (mode === "abs_gte" || mode === "gte") {
     const v = mode === "abs_gte" ? Math.abs(value) : value;
     if (v >= threshold) return "confirmed";
@@ -146,7 +161,12 @@ export function verifySignals(candidates) {
       ...candidate,
       status,
       verification: {
-        rule: `${candidate.check.mode} ${candidate.check.threshold}${candidate.check.unit}`,
+        rule:
+          candidate.check.minRangePct != null &&
+          Number.isFinite(candidate.check.rangePct) &&
+          candidate.check.rangePct < candidate.check.minRangePct
+            ? `window range ${candidate.check.rangePct.toFixed(4)}% < ${candidate.check.minRangePct}% (too tight for near-extreme)`
+            : `${candidate.check.mode} ${candidate.check.threshold}${candidate.check.unit}`,
         measuredValue: candidate.check.value,
         outcome: status,
       },

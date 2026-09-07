@@ -109,6 +109,8 @@ async function handleInvestigate(req, res) {
   if (result.status === "failed") {
     return sendJson(res, 502, result);
   }
+  // needs_clarification and capability_limited are successful, explicit
+  // responses — never a 502 from routing an unsupported object through search.
   return sendJson(res, 200, result);
 }
 

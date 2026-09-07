@@ -20,6 +20,13 @@ import {
 } from "./toolRegistry.js";
 import { createAgentState, addEvent, addEvidence } from "./agentState.js";
 import {
+  classifyRequest,
+  capabilityAnswer,
+  attributionLimitation,
+  formatAmbiguousMatches,
+  INTENT,
+} from "./intent.js";
+import {
   buildSignalCandidates,
   verifySignals,
   rankFindings,
@@ -43,15 +50,32 @@ Rules:
 9. Respect limitations such as unavailable audits, and state them honestly.
 10. Never expose hidden reasoning or chain-of-thought — only observable actions and concise reasons.
 11. Do not provide investment advice.
-12. If evidence does not indicate anything significant, say so clearly.`;
+12. If evidence does not indicate anything significant, say so clearly.
+13. Registered tools can only retrieve token identity, metadata, market stats, recent price history, and available contract audits. They cannot retrieve news, social data, developer plans, wallet activity, or forecasts.
+14. Do not treat the first search hit as the intended asset when multiple matches exist.`;
 
 const EVM_ADDRESS = /0x[a-fA-F0-9]{40}/;
+const ASSET_STOPWORDS = new Set([
+  "this", "that", "the", "a", "an", "it", "its", "my", "our",
+  "wallet", "address", "token", "tokens", "coin", "news",
+  "developer", "team", "whale", "whales", "tomorrow", "price",
+]);
 
 function extractAssetHint(question, tokenHint) {
   const hint = typeof tokenHint === "string" ? tokenHint.trim() : "";
   if (hint) return hint;
-  const match = String(question ?? "").match(EVM_ADDRESS);
-  return match ? match[0] : null;
+  const q = String(question ?? "");
+  const addr = q.match(EVM_ADDRESS);
+  if (addr) return addr[0];
+  const named = q.match(
+    /\b(?:with|investigate|investigating|into|about|for)\s+\$?([A-Za-z][A-Za-z0-9-]{1,20})\b/i,
+  );
+  if (named && !ASSET_STOPWORDS.has(named[1].toLowerCase())) return named[1];
+  const move = q.match(
+    /\b([A-Za-z][A-Za-z0-9-]{1,20})\s+(?:pump|dump|move|token)\b/i,
+  );
+  if (move && !ASSET_STOPWORDS.has(move[1].toLowerCase())) return move[1];
+  return null;
 }
 
 const TOOL_TO_TASK = {
@@ -103,6 +127,14 @@ function computeMeasurements(byMetric) {
     }
     if (Number.isFinite(sd.windowLow) && sd.windowLow !== 0 && Number.isFinite(latest)) {
       m.pctAboveWindowLow = ((latest - sd.windowLow) / sd.windowLow) * 100;
+    }
+    if (
+      Number.isFinite(sd.windowHigh) &&
+      Number.isFinite(sd.windowLow) &&
+      Number.isFinite(latest) &&
+      latest !== 0
+    ) {
+      m.windowRangePct = ((sd.windowHigh - sd.windowLow) / latest) * 100;
     }
     const candles = Array.isArray(sd.candles) ? sd.candles : [];
     if (candles.length >= 4) {
@@ -181,6 +213,7 @@ export async function runAgentInvestigation(question, options = {}) {
   const investigationId = `inv_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
   const investigatedAt = new Date().toISOString();
   const state = createAgentState(effectiveQuestion);
+  const intent = classifyRequest(effectiveQuestion, tokenHint);
 
   const result = (extra) => ({
     investigationId,
@@ -201,6 +234,12 @@ export async function runAgentInvestigation(question, options = {}) {
     answer: extra.answer ?? null,
     limitations: state.limitations,
     investigatedAt,
+    intentClass: extra.intentClass ?? intent.class,
+    clarificationRequired: extra.clarificationRequired === true,
+    ...(extra.assetResolutionStatus
+      ? { assetResolutionStatus: extra.assetResolutionStatus }
+      : {}),
+    ...(extra.matches ? { matches: extra.matches } : {}),
     ...(extra.error ? { error: extra.error } : {}),
   });
 
@@ -210,6 +249,24 @@ export async function runAgentInvestigation(question, options = {}) {
     return result({
       status: "failed",
       error: { reason: "missing_question", details: "No question or token provided." },
+    });
+  }
+
+  // Capability check happens before tool selection. Only token investigation
+  // (and partial-evidence attribution) may enter the registered-tool loop.
+  if (!intent.runTokenTools) {
+    addEvent(
+      state,
+      "PARSING",
+      `Request classified as ${intent.class}; registered tools cannot provide the requested evidence`,
+    );
+    state.objective = state.question;
+    state.limitations.push(capabilityAnswer(intent.class));
+    addEvent(state, "COMPLETED", "Stopped before tool execution — capability limitation");
+    return result({
+      status: "capability_limited",
+      answer: capabilityAnswer(intent.class),
+      intentClass: intent.class,
     });
   }
 
@@ -232,8 +289,9 @@ export async function runAgentInvestigation(question, options = {}) {
     if (fallback) state.token = fallback.toUpperCase();
   }
   state.focus = typeof obj.focus === "string" ? obj.focus : "general";
+  const allowedToolSet = new Set(intent.allowedTools);
   state.plannedSequence = Array.isArray(obj.sequence)
-    ? obj.sequence.filter((name) => listToolNames().includes(name))
+    ? obj.sequence.filter((name) => allowedToolSet.has(name))
     : [];
   state.chainId = DEFAULT_CHAIN_ID;
 
@@ -271,7 +329,8 @@ export async function runAgentInvestigation(question, options = {}) {
   // ── RETRIEVING / INVESTIGATING loop ───────────────────────────────────────
   const attempted = [];
   const succeeded = new Set();
-  const registeredTools = listToolNames();
+  const registeredTools = listToolNames().filter((name) => allowedToolSet.has(name));
+  let ambiguousMatches = null;
   while (state.iteration < maxIterations) {
     state.iteration += 1;
     if (state.iteration > 1) {
@@ -319,6 +378,16 @@ export async function runAgentInvestigation(question, options = {}) {
         );
         continue;
       }
+      if (listToolNames().includes(call.name) && !allowedToolSet.has(call.name)) {
+        attempted.push(call.name);
+        addEvent(
+          state,
+          "RETRIEVING",
+          `Skipped ${call.name} — not applicable to this request class`,
+          { tool: call.name },
+        );
+        continue;
+      }
       attempted.push(call.name);
       executedThisRound += 1;
       addEvent(
@@ -347,6 +416,16 @@ export async function runAgentInvestigation(question, options = {}) {
           state.token = String(res.resolution.symbol).toUpperCase();
         }
       }
+      if (res.ok && call.name === "search_token" && res.unique === false) {
+        ambiguousMatches = Array.isArray(res.matches) ? res.matches : [];
+        addEvent(
+          state,
+          "RETRIEVING",
+          "Search returned multiple plausible matches; stopping until the asset is uniquely identified",
+          { tool: call.name, status: "completed" },
+        );
+        break;
+      }
       if (res.ok && res.info?.auditAvailable === false) {
         state.limitations.push(
           "Security audit is unavailable for this token (native chain coins are not auditable contracts).",
@@ -361,6 +440,7 @@ export async function runAgentInvestigation(question, options = {}) {
         { tool: call.name, status: res.ok ? "completed" : "failed" },
       );
     }
+    if (ambiguousMatches) break;
     if (executedThisRound === 0) {
       addEvent(
         state,
@@ -370,7 +450,7 @@ export async function runAgentInvestigation(question, options = {}) {
       break;
     }
   }
-  if (state.iteration >= maxIterations) {
+  if (state.iteration >= maxIterations && !ambiguousMatches) {
     state.limitations.push(
       `Investigation stopped at the maximum of ${maxIterations} agent iterations; evidence may be incomplete.`,
     );
@@ -379,6 +459,26 @@ export async function runAgentInvestigation(question, options = {}) {
       "INVESTIGATING",
       `Maximum agent iterations (${maxIterations}) reached; proceeding with collected evidence`,
     );
+  }
+
+  if (ambiguousMatches) {
+    addEvent(
+      state,
+      "COMPLETED",
+      "Investigation paused — asset resolution is ambiguous",
+    );
+    return result({
+      status: "needs_clarification",
+      plan,
+      assetResolutionStatus: "ambiguous",
+      clarificationRequired: true,
+      matches: ambiguousMatches,
+      answer: formatAmbiguousMatches(ambiguousMatches, state.token),
+    });
+  }
+
+  if (intent.class === INTENT.ATTRIBUTION) {
+    state.limitations.push(attributionLimitation());
   }
 
   // ── INVESTIGATING: deterministic evidence processing ──────────────────────
@@ -477,5 +577,6 @@ export async function runAgentInvestigation(question, options = {}) {
     rankedFindings,
     observations: { raw, interpretations: [] },
     answer: finalRes.text || null,
+    assetResolutionStatus: resolvedOk ? "unique" : undefined,
   });
 }

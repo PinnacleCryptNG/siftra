@@ -49,6 +49,7 @@ async function fakeExecuteTool(name, args) {
     case "search_token":
       return {
         ok: true,
+        unique: true,
         evidence: [
           fakeEvidence("token_resolution", { currentValue: FAKE_ADDRESS }),
           fakeEvidence("holders", { currentValue: 2000000 }),

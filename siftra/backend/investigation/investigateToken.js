@@ -298,6 +298,15 @@ export async function investigateToken(tokenSymbol) {
       measurements.pctAboveWindowLow =
         ((latest.close - windowLow) / windowLow) * 100;
     }
+    if (
+      Number.isFinite(windowHigh) &&
+      Number.isFinite(windowLow) &&
+      latest.close !== null &&
+      latest.close !== 0
+    ) {
+      measurements.windowRangePct =
+        ((windowHigh - windowLow) / latest.close) * 100;
+    }
     // Volume context uses the last COMPLETED candle (the latest is in progress).
     if (candles.length >= 4) {
       const lastCompleted = candles[candles.length - 2];

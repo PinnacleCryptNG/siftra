@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/agent.test.mjs tests/provider.test.mjs"
+    "test": "node --test tests/agent.test.mjs tests/provider.test.mjs tests/reliability.test.mjs"
   },
   "dependencies": {
     "openai": "^7.10.0"

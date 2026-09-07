@@ -140,8 +140,11 @@ export class OpenAIProvider {
 
     if (phase === "select_tools") {
       // Native tool calling: the model may only pick from registered Siftra tools.
+      // gpt-5.6-* rejects function tools on Chat Completions unless reasoning is
+      // disabled (use /v1/responses if we later need reasoning + tools together).
       body.tools = toOpenAiTools(request.tools);
       body.tool_choice = "auto";
+      body.reasoning_effort = "none";
     } else if (phase !== "final" && request.responseFormat === "json") {
       body.response_format = { type: "json_object" };
     }

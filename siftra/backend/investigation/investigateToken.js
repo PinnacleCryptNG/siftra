@@ -1,6 +1,9 @@
-// First Siftra investigation: token overview built from live Binance Agent OS data.
-// Raw observations (values as retrieved) are kept separate from interpretations
-// (heuristic statements derived from those values).
+// Siftra staged investigation pipeline:
+//   RECEIVED → PARSING → PLANNING → RETRIEVING → INVESTIGATING → VERIFYING → RANKING → COMPLETED
+//
+// Events record observable actions and tool usage only — no hidden reasoning
+// or chain-of-thought is exposed. Raw observations (values as retrieved) are
+// kept separate from interpretations (heuristic statements).
 
 import {
   searchToken,
@@ -17,10 +20,16 @@ import {
   normalizeKline,
   normalizeAudit,
 } from "./normalize.js";
+import { buildInvestigationPlan } from "./planner.js";
+import {
+  buildSignalCandidates,
+  verifySignals,
+  rankFindings,
+} from "./signals.js";
 
 // First version: BNB on BSC only.
 const SUPPORTED_TOKENS = {
-  BNB: { chainId: "56" },
+  BNB: { chainId: "56", chainName: "BSC" },
 };
 
 const KLINE_INTERVAL = "1h";
@@ -31,44 +40,78 @@ const NOTABLE_MOVE_VS_WINDOW_AVG_PCT = 2;
 const NEAR_EXTREME_PCT = 0.5;
 const NOTABLE_CANDLE_VOLUME_RATIO = 2;
 
-function newInvestigation(subject) {
-  return {
-    investigationId: `inv_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`,
-    subject,
-    status: "pending",
-    investigatedAt: new Date().toISOString(),
-    evidence: [],
-    observations: { raw: {}, interpretations: [] },
-    limitations: [],
-  };
-}
-
-function failed(investigation, reason, details = null) {
-  return {
-    ...investigation,
-    status: "failed",
-    error: { reason, details },
-  };
-}
-
 export async function investigateToken(tokenSymbol) {
   const subject = String(tokenSymbol ?? "").trim().toUpperCase();
-  const investigation = newInvestigation(subject);
+  const investigationId = `inv_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+  const investigatedAt = new Date().toISOString();
 
+  const events = [];
+  const addEvent = (stage, message, opts = {}) => {
+    const event = { stage, message, timestamp: new Date().toISOString() };
+    if (opts.tool) event.tool = opts.tool;
+    event.status = opts.status ?? "completed";
+    events.push(event);
+  };
+
+  const result = (fields) => ({
+    investigationId,
+    subject,
+    status: fields.status,
+    events,
+    plan: fields.plan ?? [],
+    evidence: fields.evidence ?? [],
+    signals: fields.signals ?? [],
+    rankedFindings: fields.rankedFindings ?? [],
+    observations: fields.observations ?? { raw: {}, interpretations: [] },
+    limitations: fields.limitations ?? [],
+    investigatedAt,
+    ...(fields.error ? { error: fields.error } : {}),
+  });
+
+  // ── RECEIVED ──────────────────────────────────────────────────────────────
+  addEvent("RECEIVED", `Investigation request received for "${subject}"`);
+
+  // ── PARSING ───────────────────────────────────────────────────────────────
+  addEvent("PARSING", "Identifying requested asset");
   const supported = SUPPORTED_TOKENS[subject];
   if (!supported) {
-    return failed(
-      investigation,
-      "unsupported_token",
-      `Only ${Object.keys(SUPPORTED_TOKENS).join(", ")} is supported in this version.`,
-    );
+    addEvent("PARSING", `Token "${subject}" is not supported in this version`, {
+      status: "failed",
+    });
+    return result({
+      status: "failed",
+      error: {
+        reason: "unsupported_token",
+        details: `Only ${Object.keys(SUPPORTED_TOKENS).join(", ")} is supported in this version.`,
+      },
+    });
   }
-  const { chainId } = supported;
+  const { chainId, chainName } = supported;
+  addEvent(
+    "PARSING",
+    `Parsed subject ${subject}; target chain ${chainName} (chainId ${chainId})`,
+  );
 
-  // 1-2. Search on BSC and resolve the native token's contract address.
+  // ── PLANNING ──────────────────────────────────────────────────────────────
+  addEvent("PLANNING", "Building deterministic investigation plan");
+  const plan = buildInvestigationPlan(subject, chainId, {
+    interval: KLINE_INTERVAL,
+    limit: KLINE_LIMIT,
+  });
+  addEvent("PLANNING", `Investigation plan ready with ${plan.length} tasks`);
+
+  // ── RETRIEVING ────────────────────────────────────────────────────────────
   const search = await searchToken(subject, chainId);
   if (!search.ok) {
-    return failed(investigation, "search_failed", search.error);
+    addEvent("RETRIEVING", `Token search failed: ${search.error.message}`, {
+      tool: "query-token-info:search",
+      status: "failed",
+    });
+    return result({
+      status: "failed",
+      plan,
+      error: { reason: "search_failed", details: search.error },
+    });
   }
   const hit = (search.data ?? []).find(
     (t) =>
@@ -76,21 +119,73 @@ export async function investigateToken(tokenSymbol) {
       (t.tokenAddresses ?? []).some((a) => a.nativeAddressFlag === true),
   );
   if (!hit) {
-    return failed(
-      investigation,
-      "token_not_resolved",
-      `No native ${subject} token found in search results on chain ${chainId}.`,
+    addEvent(
+      "RETRIEVING",
+      `No native ${subject} token found on chain ${chainId}`,
+      { tool: "query-token-info:search", status: "failed" },
     );
+    return result({
+      status: "failed",
+      plan,
+      error: {
+        reason: "token_not_resolved",
+        details: `No native ${subject} token found in search results on chain ${chainId}.`,
+      },
+    });
   }
   const contractAddress = hit.contractAddress;
+  addEvent(
+    "RETRIEVING",
+    `Identified ${subject} as native token at ${contractAddress}`,
+    { tool: "query-token-info:search" },
+  );
 
-  // 3-5 (+ security audit). Fetch everything else in parallel.
   const [meta, dynamic, kline, audit] = await Promise.all([
     getTokenMeta(chainId, contractAddress),
     getTokenDynamic(chainId, contractAddress),
     getTokenKline(chainId, contractAddress, KLINE_INTERVAL, KLINE_LIMIT),
     auditToken(chainId, contractAddress),
   ]);
+
+  addEvent(
+    "RETRIEVING",
+    meta.ok
+      ? `Retrieved ${subject} metadata`
+      : `Metadata retrieval failed: ${meta.error.message}`,
+    { tool: "query-token-info:meta", status: meta.ok ? "completed" : "failed" },
+  );
+  addEvent(
+    "RETRIEVING",
+    dynamic.ok
+      ? `Retrieved current ${subject} market data`
+      : `Market data retrieval failed: ${dynamic.error.message}`,
+    {
+      tool: "query-token-info:dynamic",
+      status: dynamic.ok ? "completed" : "failed",
+    },
+  );
+  addEvent(
+    "RETRIEVING",
+    kline.ok
+      ? `Retrieved recent ${subject} price history (${KLINE_LIMIT} x ${KLINE_INTERVAL} candles)`
+      : `Price history retrieval failed: ${kline.error.message}`,
+    {
+      tool: "query-token-info:kline",
+      status: kline.ok ? "completed" : "failed",
+    },
+  );
+  addEvent(
+    "RETRIEVING",
+    audit.ok
+      ? audit.audit.available
+        ? `Retrieved ${subject} security audit`
+        : `Security audit not available for ${subject}`
+      : `Security audit request failed: ${audit.error.message}`,
+    { tool: "query-token-audit", status: audit.ok ? "completed" : "failed" },
+  );
+
+  // ── INVESTIGATING ─────────────────────────────────────────────────────────
+  addEvent("INVESTIGATING", "Normalizing retrieved data into evidence objects");
 
   const ctx = (tool) => ({
     subject,
@@ -100,12 +195,14 @@ export async function investigateToken(tokenSymbol) {
     tool,
   });
 
-  // 6. Normalize into evidence objects.
-  const evidence = [];
-  evidence.push(...normalizeSearchHit(hit, ctx("query-token-info:search")));
-  if (meta.ok) evidence.push(...normalizeMeta(meta.data, ctx("query-token-info:meta")));
+  const collected = [];
+  collected.push(...normalizeSearchHit(hit, ctx("query-token-info:search")));
+  if (meta.ok)
+    collected.push(...normalizeMeta(meta.data, ctx("query-token-info:meta")));
   if (dynamic.ok)
-    evidence.push(...normalizeDynamic(dynamic.data, ctx("query-token-info:dynamic")));
+    collected.push(
+      ...normalizeDynamic(dynamic.data, ctx("query-token-info:dynamic")),
+    );
 
   let candles = [];
   if (kline.ok) {
@@ -115,15 +212,24 @@ export async function investigateToken(tokenSymbol) {
       ctx("query-token-info:kline"),
     );
     candles = normalized.candles;
-    evidence.push(...normalized.evidence);
+    collected.push(...normalized.evidence);
   }
   if (audit.ok)
-    evidence.push(...normalizeAudit(audit.audit, ctx("query-token-audit")));
+    collected.push(...normalizeAudit(audit.audit, ctx("query-token-audit")));
 
-  // 7. Observations: raw values first, then clearly-labeled interpretations.
+  // Assign stable ids so signals stay traceable to evidence.
+  const evidence = collected.map((e, i) => ({ id: `ev_${i + 1}`, ...e }));
+  const idByMetric = {};
+  for (const e of evidence) {
+    if (!(e.metric in idByMetric)) idByMetric[e.metric] = e.id;
+  }
+  addEvent("INVESTIGATING", `Collected ${evidence.length} evidence objects`);
+
+  // Observations: raw values first, then clearly-labeled interpretations.
   const raw = {};
   const interpretations = [];
   const limitations = [];
+  const measurements = {};
 
   if (dynamic.ok) {
     const d = dynamic.data;
@@ -135,6 +241,7 @@ export async function investigateToken(tokenSymbol) {
     raw.priceHigh24hUsd = toNumber(d.priceHigh24h);
     raw.priceLow24hUsd = toNumber(d.priceLow24h);
     raw.holders = toNumber(d.holders);
+    measurements.change24hPct = raw.percentChange24h;
     if (raw.holders === null) {
       const searchHolders = toNumber(hit.holders);
       if (searchHolders !== null) {
@@ -178,9 +285,39 @@ export async function investigateToken(tokenSymbol) {
       latestCandleVolume: latest.volume,
     };
 
-    // Interpretations — heuristics on the retrieved window, not raw data.
+    // Measurements for signal candidates (computed only from retrieved data).
     if (averageClose !== null && latest.close !== null && averageClose !== 0) {
-      const pctFromAvg = ((latest.close - averageClose) / averageClose) * 100;
+      measurements.deviationFromAvgPct =
+        ((latest.close - averageClose) / averageClose) * 100;
+    }
+    if (Number.isFinite(windowHigh) && windowHigh !== 0 && latest.close !== null) {
+      measurements.pctBelowWindowHigh =
+        ((windowHigh - latest.close) / windowHigh) * 100;
+    }
+    if (Number.isFinite(windowLow) && windowLow !== 0 && latest.close !== null) {
+      measurements.pctAboveWindowLow =
+        ((latest.close - windowLow) / windowLow) * 100;
+    }
+    // Volume context uses the last COMPLETED candle (the latest is in progress).
+    if (candles.length >= 4) {
+      const lastCompleted = candles[candles.length - 2];
+      const priorVolumes = candles
+        .slice(0, candles.length - 2)
+        .map((c) => c.volume)
+        .filter((v) => v !== null);
+      const priorAverage =
+        priorVolumes.length > 0
+          ? priorVolumes.reduce((a, b) => a + b, 0) / priorVolumes.length
+          : null;
+      if (priorAverage !== null && priorAverage > 0 && lastCompleted.volume !== null) {
+        measurements.lastCompletedVolumeRatio =
+          lastCompleted.volume / priorAverage;
+      }
+    }
+
+    // Interpretations — heuristics on the retrieved window, not raw data.
+    if (measurements.deviationFromAvgPct !== undefined) {
+      const pctFromAvg = measurements.deviationFromAvgPct;
       const notable = Math.abs(pctFromAvg) >= NOTABLE_MOVE_VS_WINDOW_AVG_PCT;
       interpretations.push({
         statement: notable
@@ -189,47 +326,40 @@ export async function investigateToken(tokenSymbol) {
         basis: `latest close ${latest.close} vs average close ${averageClose?.toFixed(6)} over ${candles.length} x ${KLINE_INTERVAL} candles`,
         heuristic: `notable if |deviation| >= ${NOTABLE_MOVE_VS_WINDOW_AVG_PCT}%`,
       });
-
-      if (Number.isFinite(windowHigh) && windowHigh !== 0) {
-        const pctFromHigh = ((windowHigh - latest.close) / windowHigh) * 100;
-        if (pctFromHigh <= NEAR_EXTREME_PCT) {
-          interpretations.push({
-            statement: `Latest price is within ${NEAR_EXTREME_PCT}% of the window high.`,
-            basis: `latest close ${latest.close} vs window high ${windowHigh}`,
-            heuristic: `near-extreme if within ${NEAR_EXTREME_PCT}%`,
-          });
-        }
-      }
-      if (Number.isFinite(windowLow) && windowLow !== 0) {
-        const pctFromLow = ((latest.close - windowLow) / windowLow) * 100;
-        if (pctFromLow <= NEAR_EXTREME_PCT) {
-          interpretations.push({
-            statement: `Latest price is within ${NEAR_EXTREME_PCT}% of the window low.`,
-            basis: `latest close ${latest.close} vs window low ${windowLow}`,
-            heuristic: `near-extreme if within ${NEAR_EXTREME_PCT}%`,
-          });
-        }
-      }
     }
-
     if (
-      averageVolume !== null &&
-      averageVolume > 0 &&
-      latest.volume !== null &&
-      candles.length >= 2
+      measurements.pctBelowWindowHigh !== undefined &&
+      measurements.pctBelowWindowHigh <= NEAR_EXTREME_PCT
     ) {
-      const ratio = latest.volume / averageVolume;
-      if (ratio >= NOTABLE_CANDLE_VOLUME_RATIO) {
-        interpretations.push({
-          statement: `Latest candle volume is ${ratio.toFixed(1)}x the window average, which appears notable.`,
-          basis: `latest candle volume ${latest.volume} vs average ${averageVolume.toFixed(2)}`,
-          heuristic: `notable if ratio >= ${NOTABLE_CANDLE_VOLUME_RATIO}x`,
-        });
-      }
-      limitations.push(
-        "The latest candle is still in progress; its volume and close are partial values.",
-      );
+      interpretations.push({
+        statement: `Latest price is within ${NEAR_EXTREME_PCT}% of the window high.`,
+        basis: `latest close ${latest.close} vs window high ${windowHigh}`,
+        heuristic: `near-extreme if within ${NEAR_EXTREME_PCT}%`,
+      });
     }
+    if (
+      measurements.pctAboveWindowLow !== undefined &&
+      measurements.pctAboveWindowLow <= NEAR_EXTREME_PCT
+    ) {
+      interpretations.push({
+        statement: `Latest price is within ${NEAR_EXTREME_PCT}% of the window low.`,
+        basis: `latest close ${latest.close} vs window low ${windowLow}`,
+        heuristic: `near-extreme if within ${NEAR_EXTREME_PCT}%`,
+      });
+    }
+    if (
+      measurements.lastCompletedVolumeRatio !== undefined &&
+      measurements.lastCompletedVolumeRatio >= NOTABLE_CANDLE_VOLUME_RATIO
+    ) {
+      interpretations.push({
+        statement: `Last completed candle volume is ${measurements.lastCompletedVolumeRatio.toFixed(1)}x the prior-window average, which appears notable.`,
+        basis: `last completed candle volume vs average of prior candles`,
+        heuristic: `notable if ratio >= ${NOTABLE_CANDLE_VOLUME_RATIO}x`,
+      });
+    }
+    limitations.push(
+      "The latest candle is still in progress; its volume and close are partial values.",
+    );
   } else {
     limitations.push(
       `OHLCV window unavailable: ${kline.ok ? "empty response" : (kline.error?.message ?? "unknown error")}.`,
@@ -241,7 +371,6 @@ export async function investigateToken(tokenSymbol) {
       `Token metadata unavailable: ${meta.error?.message ?? "unknown error"}.`,
     );
   }
-
   if (!audit.ok) {
     limitations.push(
       `Security audit request failed: ${audit.error?.message ?? "unknown error"}.`,
@@ -252,12 +381,48 @@ export async function investigateToken(tokenSymbol) {
     );
   }
 
+  const candidates = buildSignalCandidates(measurements, idByMetric);
+  addEvent(
+    "INVESTIGATING",
+    `Generated ${candidates.length} signal candidates from evidence`,
+  );
+
+  // ── VERIFYING ─────────────────────────────────────────────────────────────
+  addEvent(
+    "VERIFYING",
+    "Verifying signal candidates against deterministic thresholds",
+  );
+  const signals = verifySignals(candidates);
+  const counts = { confirmed: 0, weakened: 0, rejected: 0 };
+  for (const s of signals) counts[s.status] += 1;
+  addEvent(
+    "VERIFYING",
+    `Verification complete: ${counts.confirmed} confirmed, ${counts.weakened} weakened, ${counts.rejected} rejected`,
+  );
+
+  // ── RANKING ───────────────────────────────────────────────────────────────
+  addEvent("RANKING", "Scoring confirmed and weakened findings by attention priority");
+  const rankedFindings = rankFindings(signals);
+  addEvent("RANKING", `Ranked ${rankedFindings.length} findings`);
+
+  // ── COMPLETED ─────────────────────────────────────────────────────────────
   const coreOk = dynamic.ok && meta.ok && kline.ok;
-  return {
-    ...investigation,
-    status: coreOk ? "completed" : dynamic.ok ? "partial" : "failed",
+  const status = coreOk ? "completed" : dynamic.ok ? "partial" : "failed";
+  addEvent(
+    "COMPLETED",
+    status === "completed"
+      ? "Investigation completed"
+      : `Investigation finished with status "${status}"`,
+    { status: status === "failed" ? "failed" : "completed" },
+  );
+
+  return result({
+    status,
+    plan,
     evidence,
+    signals,
+    rankedFindings,
     observations: { raw, interpretations },
     limitations,
-  };
+  });
 }

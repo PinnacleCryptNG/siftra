@@ -53,6 +53,8 @@ function extractAssetHint(question, tokenHint) {
   const match = String(question ?? "").match(EVM_ADDRESS);
   return match ? match[0] : null;
 }
+
+const TOOL_TO_TASK = {
   search_token: "identify_asset",
   get_token_metadata: "retrieve_metadata",
   get_market_data: "retrieve_current_market",

@@ -13,6 +13,7 @@ const HOST = process.env.HOST || "127.0.0.1";
 const MAX_BODY_BYTES = 10_000;
 
 const SUPPORTED_TOKENS = new Set(["BNB"]);
+const EVM_ADDRESS = /^0x[a-fA-F0-9]{40}$/i;
 
 function sendJson(res, status, body) {
   const payload = JSON.stringify(body, null, 2);
@@ -62,8 +63,9 @@ async function handleInvestigate(req, res) {
     });
   }
 
-  const token =
-    typeof parsed.token === "string" ? parsed.token.trim().toUpperCase() : "";
+  const rawToken = typeof parsed.token === "string" ? parsed.token.trim() : "";
+  const isAddress = EVM_ADDRESS.test(rawToken);
+  const token = isAddress ? rawToken : rawToken.toUpperCase();
   const question =
     typeof parsed.question === "string" ? parsed.question.trim() : "";
 
@@ -80,22 +82,21 @@ async function handleInvestigate(req, res) {
       message: "Questions are limited to 500 characters.",
     });
   }
-  if (token && !SUPPORTED_TOKENS.has(token)) {
+  if (token && !SUPPORTED_TOKENS.has(token) && !isAddress) {
     return sendJson(res, 400, {
       error: "unsupported_token",
-      message: `Only ${[...SUPPORTED_TOKENS].join(", ")} is supported in this version.`,
+      message: `Only ${[...SUPPORTED_TOKENS].join(", ")} or an EVM contract address is supported in this version.`,
     });
   }
 
   let result;
   try {
-    if (question) {
-      // Agent core path (question-based; uses mock provider fallback when no LLM is configured).
-      result = await runAgentInvestigation(question, {
-        tokenHint: token || null,
-      });
+    if (question || isAddress) {
+      result = await runAgentInvestigation(
+        question || `Investigate this token: ${token}`,
+        { tokenHint: token || null },
+      );
     } else {
-      // Legacy deterministic engine path — preserved unchanged for token-only requests.
       result = await investigateToken(token);
     }
   } catch (err) {

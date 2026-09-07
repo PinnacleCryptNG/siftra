@@ -70,15 +70,24 @@ const TOOLS = {
     async execute(args, ctx) {
       const res = await searchToken(args.keyword, args.chainIds ?? undefined);
       if (!res.ok) return { ok: false, error: res.error };
-      const subject = (ctx?.subject ?? args.keyword ?? "").toUpperCase();
+      const keyword = String(args.keyword ?? "").trim();
+      const subject = (ctx?.subject ?? keyword).toUpperCase();
       const hits = res.data ?? [];
+      const addrEq = (a, b) =>
+        String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
       const hit =
+        hits.find((t) => addrEq(t.contractAddress, keyword)) ??
+        hits.find((t) =>
+          (t.tokenAddresses ?? []).some((a) =>
+            addrEq(a.contractAddress, keyword),
+          ),
+        ) ??
         hits.find(
           (t) =>
-            t.symbol === subject &&
+            String(t.symbol ?? "").toUpperCase() === subject &&
             (t.tokenAddresses ?? []).some((a) => a.nativeAddressFlag === true),
         ) ??
-        hits.find((t) => t.symbol === subject) ??
+        hits.find((t) => String(t.symbol ?? "").toUpperCase() === subject) ??
         null;
       if (!hit) {
         return {
@@ -90,7 +99,7 @@ const TOOLS = {
         };
       }
       const ectx = {
-        subject,
+        subject: (hit.symbol || ctx?.subject || keyword).toUpperCase(),
         chainId: hit.chainId,
         contractAddress: hit.contractAddress,
         source: SOURCE,

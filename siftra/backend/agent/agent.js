@@ -45,7 +45,14 @@ Rules:
 11. Do not provide investment advice.
 12. If evidence does not indicate anything significant, say so clearly.`;
 
-const TOOL_TO_TASK = {
+const EVM_ADDRESS = /0x[a-fA-F0-9]{40}/;
+
+function extractAssetHint(question, tokenHint) {
+  const hint = typeof tokenHint === "string" ? tokenHint.trim() : "";
+  if (hint) return hint;
+  const match = String(question ?? "").match(EVM_ADDRESS);
+  return match ? match[0] : null;
+}
   search_token: "identify_asset",
   get_token_metadata: "retrieve_metadata",
   get_market_data: "retrieve_current_market",
@@ -218,6 +225,10 @@ export async function runAgentInvestigation(question, options = {}) {
   const obj = safeJson(objectiveRes.text);
   state.objective = typeof obj.objective === "string" ? obj.objective : state.question;
   state.token = typeof obj.token === "string" && obj.token ? obj.token.toUpperCase() : null;
+  if (!state.token) {
+    const fallback = extractAssetHint(state.question, tokenHint);
+    if (fallback) state.token = fallback.toUpperCase();
+  }
   state.focus = typeof obj.focus === "string" ? obj.focus : "general";
   state.plannedSequence = Array.isArray(obj.sequence)
     ? obj.sequence.filter((name) => listToolNames().includes(name))
@@ -330,6 +341,9 @@ export async function runAgentInvestigation(question, options = {}) {
       if (res.ok && res.resolution) {
         state.chainId = res.resolution.chainId;
         state.contractAddress = res.resolution.contractAddress;
+        if (res.resolution.symbol) {
+          state.token = String(res.resolution.symbol).toUpperCase();
+        }
       }
       if (res.ok && res.info?.auditAvailable === false) {
         state.limitations.push(

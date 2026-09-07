@@ -46,9 +46,11 @@ const PHASE_INSTRUCTIONS = {
     '"reason": string (one short, observable sentence — no hidden reasoning)}.',
   select_tools:
     "Decide whether more evidence is needed for the objective. " +
-    "If yes, call the appropriate tool(s) from the provided tools — never invent tool names or evidence. " +
-    "The search_token tool must succeed before address-based tools can be used. " +
-    'If the collected evidence is sufficient (or no useful tool remains), respond with ONLY a JSON object: ' +
+    "If yes, call one or more tools from unusedTools — never invent tool names, never repeat a tool already in attemptedTools, and never invent evidence. " +
+    "If unusedTools is empty, stop. " +
+    "If contractAddress is already set, do not call search_token again. " +
+    "If contractAddress is not set, call search_token first. " +
+    'If the collected evidence is sufficient, respond with ONLY a JSON object: ' +
     '{"sufficient": boolean, "reason": string (one short, observable sentence)}.',
   final:
     "Compose the final user-facing explanation as plain text (no JSON). " +

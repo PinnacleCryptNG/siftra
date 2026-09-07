@@ -16,6 +16,7 @@ import { resolveProvider, normalizeProviderResult } from "./llmProvider.js";
 import {
   executeTool as registryExecuteTool,
   getToolDefinitions,
+  listToolNames,
 } from "./toolRegistry.js";
 import { createAgentState, addEvent, addEvidence } from "./agentState.js";
 import {
@@ -218,7 +219,9 @@ export async function runAgentInvestigation(question, options = {}) {
   state.objective = typeof obj.objective === "string" ? obj.objective : state.question;
   state.token = typeof obj.token === "string" && obj.token ? obj.token.toUpperCase() : null;
   state.focus = typeof obj.focus === "string" ? obj.focus : "general";
-  state.plannedSequence = Array.isArray(obj.sequence) ? obj.sequence : [];
+  state.plannedSequence = Array.isArray(obj.sequence)
+    ? obj.sequence.filter((name) => listToolNames().includes(name))
+    : [];
   state.chainId = DEFAULT_CHAIN_ID;
 
   if (!state.token) {
@@ -254,12 +257,15 @@ export async function runAgentInvestigation(question, options = {}) {
 
   // ── RETRIEVING / INVESTIGATING loop ───────────────────────────────────────
   const attempted = [];
+  const succeeded = new Set();
+  const registeredTools = listToolNames();
   while (state.iteration < maxIterations) {
     state.iteration += 1;
     if (state.iteration > 1) {
       addEvent(state, "INVESTIGATING", "Evaluating whether additional evidence is needed");
     }
 
+    const unusedTools = registeredTools.filter((name) => !succeeded.has(name));
     const selection = normalizeProviderResult(
       await provider.generate(
         buildRequest("select_tools", {
@@ -269,8 +275,10 @@ export async function runAgentInvestigation(question, options = {}) {
           chainId: state.chainId,
           contractAddress: state.contractAddress,
           sequence: state.plannedSequence,
+          availableTools: registeredTools,
+          unusedTools,
           attemptedTools: attempted,
-          collectedMetrics: state.evidence.map((e) => e.metric),
+          collectedMetrics: [...new Set(state.evidence.map((e) => e.metric))],
         }),
       ),
     );
@@ -287,8 +295,19 @@ export async function runAgentInvestigation(question, options = {}) {
       break;
     }
 
+    let executedThisRound = 0;
     for (const call of selection.toolCalls) {
+      if (succeeded.has(call.name)) {
+        addEvent(
+          state,
+          "RETRIEVING",
+          `Skipped ${call.name} — already retrieved in this investigation`,
+          { tool: call.name },
+        );
+        continue;
+      }
       attempted.push(call.name);
+      executedThisRound += 1;
       addEvent(
         state,
         "RETRIEVING",
@@ -307,6 +326,7 @@ export async function runAgentInvestigation(question, options = {}) {
         evidenceIds,
         ...(res.ok ? {} : { error: res.error }),
       });
+      if (res.ok) succeeded.add(call.name);
       if (res.ok && res.resolution) {
         state.chainId = res.resolution.chainId;
         state.contractAddress = res.resolution.contractAddress;
@@ -324,6 +344,14 @@ export async function runAgentInvestigation(question, options = {}) {
           : `${call.name} rejected or failed: ${res.error?.message ?? "unknown error"}`,
         { tool: call.name, status: res.ok ? "completed" : "failed" },
       );
+    }
+    if (executedThisRound === 0) {
+      addEvent(
+        state,
+        "INVESTIGATING",
+        "No new tools requested; proceeding with collected evidence",
+      );
+      break;
     }
   }
   if (state.iteration >= maxIterations) {

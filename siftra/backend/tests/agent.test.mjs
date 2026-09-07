@@ -192,13 +192,14 @@ test("E: greedy provider is stopped at 5 iterations", async () => {
         };
       }
       if (payload.phase === "select_tools") {
-        // Always demands more evidence — must be cut off by the iteration cap.
+        // Always demands more evidence from an unknown tool — must be cut off
+        // by the iteration cap (successful tools are not re-executed).
         return {
           text: "",
           toolCalls: [
             {
               id: "c1",
-              name: "get_market_data",
+              name: "infinite_probe",
               arguments: { chainId: "56", contractAddress: FAKE_ADDRESS },
             },
           ],

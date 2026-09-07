@@ -1,0 +1,13 @@
+{
+  "name": "siftra-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Siftra backend — AI crypto intelligence investigation agent (Binance Agent OS hackathon). Zero runtime dependencies; wraps installed Binance Agent OS skills.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

@@ -26,6 +26,7 @@
 // can never run shell commands or reach the Binance CLI directly.
 
 import { MockProvider } from "./providers/mockProvider.js";
+import { OpenAIProvider } from "./providers/openaiProvider.js";
 
 // Env var NAMES checked for future real-provider support. Values are never read
 // into results or logs — only presence is detected.
@@ -43,14 +44,25 @@ const REAL_PROVIDER_ENV_VARS = [
 ];
 
 // Resolve the provider to use for an investigation.
-// No real provider is implemented yet, so this always returns the deterministic
-// mock in "deterministic_fallback" mode. When a real provider is added, this is
-// the single place that changes: detect the key, construct the real provider,
-// and return executionMode "llm".
+// With OPENAI_API_KEY present, the real OpenAI provider is used ("llm" mode).
+// Otherwise Siftra falls back to the deterministic mock so the backend always
+// works without a key. Key presence is detected by NAME only; values are never
+// read into results or logs.
 export function resolveProvider() {
   const detectedKeyNames = REAL_PROVIDER_ENV_VARS.filter(
     (name) => typeof process.env[name] === "string" && process.env[name] !== "",
   );
+
+  if (detectedKeyNames.includes("OPENAI_API_KEY")) {
+    const provider = new OpenAIProvider();
+    return {
+      provider,
+      executionMode: "llm",
+      detectedKeyNames,
+      note: `OpenAI provider selected (OPENAI_API_KEY present), model "${provider.model}".`,
+    };
+  }
+
   return {
     provider: new MockProvider(),
     executionMode: "deterministic_fallback",
@@ -58,7 +70,7 @@ export function resolveProvider() {
     detectedKeyNames,
     note:
       detectedKeyNames.length > 0
-        ? "Provider API key(s) detected but no real provider is implemented yet; using deterministic mock."
+        ? "Provider API key(s) detected but only OpenAI is implemented; using deterministic mock."
         : "No LLM provider configured; using deterministic mock.",
   };
 }

@@ -115,17 +115,23 @@ With no LLM configured the backend runs fully on the mock provider. Results are
 labeled `executionMode: "deterministic_fallback"` and `provider: "mock"`, and
 the answer text says so explicitly. Nothing ever claims an LLM made a decision.
 
-## Plugging in a real LLM later
+## Real LLM provider (OpenAI)
 
-1. Create `agent/providers/openaiProvider.js` (or anthropic, etc.) implementing
-   `generate()`: map `tools` to the provider's function-calling format, map the
-   response back to `{ text, toolCalls, usage }`, set `isRealLlm = true`.
-2. In `resolveProvider()`, detect the API key (e.g. `OPENAI_API_KEY`), return
-   the real provider with `executionMode: "llm"`.
-3. Provide the key via environment (Cursor Dashboard → Cloud Agents → Secrets).
+`providers/openaiProvider.js` implements the provider contract with the
+official `openai` SDK (chat completions + native tool calling):
 
-Nothing else changes: the orchestrator, registry, verification, and API are
-already provider-agnostic.
+- Selected automatically by `resolveProvider()` when `OPENAI_API_KEY` is set;
+  without it Siftra keeps running on the mock (`deterministic_fallback`).
+- Model: `OPENAI_MODEL` env var, default `gpt-5.6-terra`.
+- Tool selection uses OpenAI function calling restricted to the 5 registry
+  definitions; objective/sufficiency phases use JSON output; the final answer
+  is plain text.
+- The API key is read lazily inside the client only — never stored on the
+  provider instance, never logged, never present in responses.
+
+To add another provider (e.g. Anthropic): implement the same `generate()`
+contract in `providers/`, set `isRealLlm = true`, and add a key check in
+`resolveProvider()`. Nothing else changes.
 
 ## Security boundaries
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Siftra backend — AI crypto intelligence investigation agent (Binance Agent OS hackathon). Zero runtime dependencies; wraps installed Binance Agent OS skills.",
+  "description": "Siftra backend — AI crypto investigation agent. Closed five-tool registry wrapping Binance Agent OS query-token-info and query-token-audit adapters.",
   "engines": {
     "node": ">=22"
   },

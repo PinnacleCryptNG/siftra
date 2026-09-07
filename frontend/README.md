@@ -33,4 +33,4 @@ second investigation API.
 - Waiting: honest “request sent” — no simulated stages or fake metrics
 - Ambiguous: asset picker only (`clarificationRequired` / `assetResolutionStatus: ambiguous`)
 - Capability-limited: explanation only, no dashboard
-- Result: conclusion → findings → evidence → market → security → limitations
+- Result: conclusion → what actually matters → ranked findings → evidence → market context → security → limitations

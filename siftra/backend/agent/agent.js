@@ -55,11 +55,19 @@ Rules:
 14. Do not treat the first search hit as the intended asset when multiple matches exist.`;
 
 const EVM_ADDRESS = /0x[a-fA-F0-9]{40}/;
+const EVM_ADDRESS_EXACT = /^0x[a-fA-F0-9]{40}$/i;
 const ASSET_STOPWORDS = new Set([
   "this", "that", "the", "a", "an", "it", "its", "my", "our",
   "wallet", "address", "token", "tokens", "coin", "news",
   "developer", "team", "whale", "whales", "tomorrow", "price",
 ]);
+
+function extractContract(question, tokenHint) {
+  const hint = typeof tokenHint === "string" ? tokenHint.trim() : "";
+  if (EVM_ADDRESS_EXACT.test(hint)) return hint;
+  const match = String(question ?? "").match(EVM_ADDRESS);
+  return match ? match[0] : null;
+}
 
 function extractAssetHint(question, tokenHint) {
   const hint = typeof tokenHint === "string" ? tokenHint.trim() : "";
@@ -282,11 +290,18 @@ export async function runAgentInvestigation(question, options = {}) {
     ),
   );
   const obj = safeJson(objectiveRes.text);
+  const contractFromUser = extractContract(effectiveQuestion, tokenHint);
   state.objective = typeof obj.objective === "string" ? obj.objective : state.question;
-  state.token = typeof obj.token === "string" && obj.token ? obj.token.toUpperCase() : null;
-  if (!state.token) {
-    const fallback = extractAssetHint(state.question, tokenHint);
-    if (fallback) state.token = fallback.toUpperCase();
+  if (contractFromUser) {
+    // A supplied contract uniquely identifies the asset; do not let a ticker
+    // from the question replace it and then fail open into ambiguous search.
+    state.token = contractFromUser;
+  } else {
+    state.token = typeof obj.token === "string" && obj.token ? obj.token.toUpperCase() : null;
+    if (!state.token) {
+      const fallback = extractAssetHint(state.question, tokenHint);
+      if (fallback) state.token = fallback.toUpperCase();
+    }
   }
   state.focus = typeof obj.focus === "string" ? obj.focus : "general";
   const allowedToolSet = new Set(intent.allowedTools);
@@ -390,20 +405,28 @@ export async function runAgentInvestigation(question, options = {}) {
       }
       attempted.push(call.name);
       executedThisRound += 1;
+      const args = { ...(call.arguments ?? {}) };
+      if (
+        call.name === "search_token" &&
+        contractFromUser &&
+        !EVM_ADDRESS_EXACT.test(String(args.keyword ?? "").trim())
+      ) {
+        args.keyword = contractFromUser;
+      }
       addEvent(
         state,
         "RETRIEVING",
         `Selected tool ${call.name}${call.reason ? ` — ${call.reason}` : ""}`,
         { tool: call.name, status: "started" },
       );
-      const res = await executeToolFn(call.name, call.arguments ?? {}, {
+      const res = await executeToolFn(call.name, args, {
         subject: state.token,
       });
       const evidenceIds = res.ok ? addEvidence(state, res.evidence) : [];
       state.toolCalls.push({
         iteration: state.iteration,
         tool: call.name,
-        arguments: call.arguments ?? {},
+        arguments: args,
         ok: res.ok === true,
         evidenceIds,
         ...(res.ok ? {} : { error: res.error }),

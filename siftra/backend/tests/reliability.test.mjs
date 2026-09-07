@@ -391,6 +391,20 @@ test("ambiguous search stops without investigating the first hit", async () => {
   assert.ok(!/official/i.test(result.answer));
 });
 
+test("provided contract address is used for search even if the question uses a ticker", async () => {
+  let keyword = null;
+  const executeToolFn = async (name, args, ctx) => {
+    if (name === "search_token") keyword = args.keyword;
+    return uniqueTokenExecute(name, args, ctx);
+  };
+  const result = await runAgentInvestigation("Why did b-money pump 38%?", {
+    tokenHint: BMONEY,
+    executeToolFn,
+  });
+  assert.equal(String(keyword).toLowerCase(), BMONEY.toLowerCase());
+  assert.notEqual(result.status, "needs_clarification");
+});
+
 test("exact contract investigation still runs token tools", async () => {
   const { calls, executeToolFn } = await countingExecute(uniqueTokenExecute);
   const result = await runAgentInvestigation(`Investigate this token: ${BMONEY}`, {

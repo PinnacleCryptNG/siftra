@@ -162,3 +162,20 @@ export function formatEvidenceComparison(ev: Evidence): string {
   if (typeof ev.comparisonValue === "string") return ev.comparisonValue || unavailable();
   return unavailable();
 }
+
+export function formatVerification(rule?: string, measured?: unknown): string | null {
+  if (!rule) return null;
+  let readable = rule;
+  if (rule.startsWith("lte ")) readable = `at most ${rule.slice(4)}`;
+  else if (rule.startsWith("abs_gte ")) readable = `absolute value at least ${rule.slice(8)}`;
+  else if (rule.startsWith("gte ")) readable = `at least ${rule.slice(4)}`;
+
+  let measuredText = "";
+  if (typeof measured === "number" && Number.isFinite(measured)) {
+    const shown = Math.abs(measured) >= 100 ? formatNumber(measured) : measured.toFixed(2);
+    measuredText = ` Measured ${shown}.`;
+  } else if (isPresent(measured)) {
+    measuredText = ` Measured ${String(measured)}.`;
+  }
+  return `Verification: ${readable}.${measuredText}`;
+}

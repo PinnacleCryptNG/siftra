@@ -1,7 +1,7 @@
 "use client";
 
 import type { RankedFinding, Signal } from "@/lib/types";
-import { confidenceColor, formatAttention, statusColor } from "@/lib/format";
+import { confidenceColor, formatAttention, formatVerification, statusColor } from "@/lib/format";
 import { cn } from "cn";
 
 export function pickDominantFinding(findings: RankedFinding[]): RankedFinding | null {
@@ -17,14 +17,7 @@ export function pickDominantFinding(findings: RankedFinding[]): RankedFinding | 
 
 function verificationNote(finding: RankedFinding, signals: Signal[]): string | null {
   const signal = signals.find((s) => s.id === finding.id);
-  const rule = signal?.verification?.rule;
-  if (!rule) return null;
-  const measured = signal?.verification?.measuredValue;
-  const measuredText =
-    measured != null && measured !== ""
-      ? ` Measured value: ${String(measured)}.`
-      : "";
-  return `Verified against ${rule}.${measuredText}`;
+  return formatVerification(signal?.verification?.rule, signal?.verification?.measuredValue);
 }
 
 export function WhatMatters({

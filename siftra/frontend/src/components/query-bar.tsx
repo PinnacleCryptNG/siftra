@@ -42,7 +42,7 @@ export function QueryBar({ value, onChange, onSubmit, disabled, onExample }: Pro
               value={value}
               disabled={disabled}
               rows={2}
-              placeholder="What actually matters with BNB right now?"
+              placeholder="A token, a 0x contract, or a question about what the evidence can support"
               className="min-h-[72px] resize-none rounded-sm border-border bg-background font-mono text-[13px] leading-relaxed"
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={(e) => {

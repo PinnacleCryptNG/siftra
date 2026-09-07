@@ -132,12 +132,16 @@ export async function investigate(
 }
 
 export async function checkBackendHealth(): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
   try {
-    const res = await fetch(HEALTH_PATH, { method: "GET" });
+    const res = await fetch(HEALTH_PATH, { method: "GET", signal: controller.signal });
     if (!res.ok) return false;
     const data = (await res.json()) as { status?: string };
     return data.status === "ok";
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -5,8 +5,7 @@ export function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: () =
   return (
     <section className="border border-destructive/30 bg-destructive/5 px-5 py-5">
       <p className="font-mono text-[10px] font-medium tracking-[0.18em] text-destructive uppercase">
-        {error.kind.replaceAll("_", " ")}
-        {error.httpStatus ? ` · HTTP ${error.httpStatus}` : ""}
+        {error.httpStatus ? `HTTP ${error.httpStatus}` : error.kind.replaceAll("_", " ")}
       </p>
       <h2 className="mt-2 text-lg font-medium">{error.title}</h2>
       <p className="mt-2 max-w-2xl text-[13px] leading-6 text-foreground/80">{error.message}</p>

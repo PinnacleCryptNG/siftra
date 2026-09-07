@@ -1,10 +1,12 @@
 // Siftra backend — minimal HTTP API on Node's built-in http module.
 // Endpoints:
 //   GET  /health
-//   POST /investigate   { "token": "BNB" }
+//   POST /investigate   { "token": "BNB" }                      → legacy deterministic engine
+//   POST /investigate   { "question": "...", "token"?: "BNB" }  → agent core (mock provider fallback)
 
 import http from "node:http";
 import { investigateToken } from "./investigation/investigateToken.js";
+import { runAgentInvestigation } from "./agent/agent.js";
 
 const PORT = Number(process.env.PORT || 4617);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -62,13 +64,23 @@ async function handleInvestigate(req, res) {
 
   const token =
     typeof parsed.token === "string" ? parsed.token.trim().toUpperCase() : "";
-  if (!token) {
+  const question =
+    typeof parsed.question === "string" ? parsed.question.trim() : "";
+
+  if (!token && !question) {
     return sendJson(res, 400, {
-      error: "missing_token",
-      message: 'Provide a token symbol, e.g. { "token": "BNB" }.',
+      error: "missing_token_or_question",
+      message:
+        'Provide a token symbol ({ "token": "BNB" }) or a question ({ "question": "What actually matters with BNB right now?" }).',
     });
   }
-  if (!SUPPORTED_TOKENS.has(token)) {
+  if (question.length > 500) {
+    return sendJson(res, 400, {
+      error: "question_too_long",
+      message: "Questions are limited to 500 characters.",
+    });
+  }
+  if (token && !SUPPORTED_TOKENS.has(token)) {
     return sendJson(res, 400, {
       error: "unsupported_token",
       message: `Only ${[...SUPPORTED_TOKENS].join(", ")} is supported in this version.`,
@@ -77,7 +89,15 @@ async function handleInvestigate(req, res) {
 
   let result;
   try {
-    result = await investigateToken(token);
+    if (question) {
+      // Agent core path (question-based; uses mock provider fallback when no LLM is configured).
+      result = await runAgentInvestigation(question, {
+        tokenHint: token || null,
+      });
+    } else {
+      // Legacy deterministic engine path — preserved unchanged for token-only requests.
+      result = await investigateToken(token);
+    }
   } catch (err) {
     return sendJson(res, 500, {
       error: "investigation_error",

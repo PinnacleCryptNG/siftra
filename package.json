@@ -1,0 +1,13 @@
+{
+  "name": "siftra",
+  "private": true,
+  "description": "Root entrypoint so Railway/Railpack can build the repo. Starts the investigation backend and keeps .agents/skills in the deploy.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "postinstall": "npm install --prefix backend",
+    "start": "npm start --prefix backend",
+    "test": "npm test --prefix backend"
+  }
+}

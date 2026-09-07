@@ -88,6 +88,23 @@ Open `http://127.0.0.1:4627`. The desk proxies `/backend/*` to `http://127.0.0.1
 
 Copy `backend/.env.example` to `backend/.env` if you want a local key file. `.env` files are gitignored.
 
+## Deploy
+
+Siftra is two programs. Deploy them separately, then point the desk at the API.
+
+**Backend (Railway):** keep **Root Directory empty**. The root `package.json` is the Railpack entrypoint; it installs and starts `backend/` while leaving `.agents/skills/` in the image. Do not set Root Directory to `backend` or Binance lookups break.
+
+Railway variables:
+
+| Name | Value |
+|---|---|
+| `OPENAI_API_KEY` | your OpenAI key |
+| `OPENAI_MODEL` | `gpt-5.6-terra` (optional) |
+
+Do not set `PORT`. After deploy, `GET https://YOUR-RAILWAY-URL/health` must return JSON.
+
+**Frontend (Vercel):** one project, Root Directory `frontend`, variable `SIFTRA_BACKEND_URL=https://YOUR-RAILWAY-URL`. Do not put `OPENAI_API_KEY` on Vercel.
+
 ## API
 
 `POST /investigate`

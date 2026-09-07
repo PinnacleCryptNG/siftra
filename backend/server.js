@@ -9,7 +9,12 @@ import { investigateToken } from "./investigation/investigateToken.js";
 import { runAgentInvestigation } from "./agent/agent.js";
 
 const PORT = Number(process.env.PORT || 4617);
-const HOST = process.env.HOST || "127.0.0.1";
+const hosted = Boolean(
+  process.env.RAILWAY_ENVIRONMENT ||
+    process.env.RENDER ||
+    process.env.FLY_APP_NAME,
+);
+const HOST = process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1");
 const MAX_BODY_BYTES = 10_000;
 
 const SUPPORTED_TOKENS = new Set(["BNB"]);

@@ -338,7 +338,7 @@ export async function runAgentInvestigation(question, options = {}) {
   // Honest data-quality limitations derived from what was actually retrieved.
   if (byMetric.holders?.supportingData?.note) {
     state.limitations.push(
-      "Holder count was null in the dynamic endpoint; the value shown comes from the search endpoint instead.",
+      "Holder count comes from the token search endpoint; the market data endpoint does not report holders for this token.",
     );
   }
   if (byMetric.recent_price_window) {

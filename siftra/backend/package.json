@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/agent.test.mjs"
   }
 }

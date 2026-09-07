@@ -11,6 +11,7 @@ import { runAgentInvestigation } from "../agent/agent.js";
 import { executeTool, getToolDefinitions, listToolNames } from "../agent/toolRegistry.js";
 import { resolveProvider } from "../agent/llmProvider.js";
 import { MockProvider } from "../agent/providers/mockProvider.js";
+import { identityFromEvidence } from "../investigation/normalize.js";
 
 // ---------- mocked tool executor (test-only canned values) ----------
 
@@ -51,7 +52,10 @@ async function fakeExecuteTool(name, args) {
         ok: true,
         unique: true,
         evidence: [
-          fakeEvidence("token_resolution", { currentValue: FAKE_ADDRESS }),
+          fakeEvidence("token_resolution", {
+            currentValue: FAKE_ADDRESS,
+            supportingData: { name: "BNB", symbol: "BNB", native: true },
+          }),
           fakeEvidence("holders", { currentValue: 2000000 }),
         ],
         resolution: { chainId: "56", contractAddress: FAKE_ADDRESS, symbol: "BNB", name: "BNB" },
@@ -347,4 +351,205 @@ test("mock provider identifies itself and never claims to be an LLM", async () =
   });
   assert.ok(res.text.includes("mock provider — no LLM configured"));
   assert.equal(res.usage.note.includes("no model invoked"), true);
+});
+
+// ---------- Resolved identity from evidence ----------
+
+const MARSCOIN = "0x2222222222222222222222222222222222222222";
+
+test("identityFromEvidence uses retrieved metadata, not the question text", () => {
+  const identity = identityFromEvidence([
+    {
+      subject: "MARSCOIN",
+      chainId: "56",
+      contractAddress: MARSCOIN,
+      metric: "token_identity",
+      currentValue: "MARSCOIN",
+      supportingData: {
+        name: "Marscoin",
+        symbol: "MARSCOIN",
+        chainName: "BNB Smart Chain",
+      },
+    },
+    {
+      subject: "MARSCOIN",
+      chainId: "56",
+      contractAddress: MARSCOIN,
+      metric: "token_resolution",
+      currentValue: MARSCOIN,
+      supportingData: { name: "Marscoin", symbol: "MARSCOIN", native: false },
+    },
+  ]);
+  assert.deepEqual(identity, {
+    name: "Marscoin",
+    symbol: "MARSCOIN",
+    network: "BNB Smart Chain",
+    chainId: "56",
+    contractAddress: MARSCOIN,
+    native: false,
+  });
+});
+
+test("identityFromEvidence omits a contract for native BNB", () => {
+  const identity = identityFromEvidence([
+    fakeEvidence("token_resolution", {
+      currentValue: FAKE_ADDRESS,
+      supportingData: { name: "BNB", symbol: "BNB", native: true },
+    }),
+    fakeEvidence("token_identity", {
+      currentValue: "BNB",
+      supportingData: {
+        name: "BNB Chain Native Token",
+        symbol: "BNB",
+        nativeAddressFlag: true,
+      },
+    }),
+  ]);
+  assert.equal(identity.name, "BNB Chain Native Token");
+  assert.equal(identity.symbol, "BNB");
+  assert.equal(identity.network, "BNB Smart Chain");
+  assert.equal(identity.native, true);
+  assert.equal(identity.contractAddress, null);
+});
+
+test("identityFromEvidence is empty without resolution or metadata evidence", () => {
+  assert.equal(
+    identityFromEvidence([fakeEvidence("price_usd", { currentValue: 100 })]),
+    null,
+  );
+});
+
+test("completed BNB investigation exposes native identity and mentions it in the answer", async () => {
+  const result = await runAgentInvestigation(
+    "What actually matters with BNB right now?",
+    { executeToolFn: fakeExecuteTool },
+  );
+  assert.equal(result.identity.native, true);
+  assert.equal(result.identity.symbol, "BNB");
+  assert.equal(result.identity.network, "BNB Smart Chain");
+  assert.equal(result.identity.contractAddress, null);
+  assert.equal(result.observations.raw.tokenIdentity.symbol, "BNB");
+  assert.match(result.answer, /Retrieved identity/i);
+  assert.ok(!/were not included/i.test(result.answer));
+  assert.ok(!/0x[eE]{40}/.test(result.answer));
+});
+
+test("exact-contract investigation surfaces retrieved identity to the composer", async () => {
+  let finalPayload = null;
+  const provider = {
+    name: "stub-identity",
+    isRealLlm: false,
+    async generate(request) {
+      const payload = JSON.parse(request.messages.at(-1).content);
+      if (payload.phase === "objective") {
+        return {
+          text: JSON.stringify({
+            objective: "Investigate MARSCOIN",
+            token: MARSCOIN,
+            focus: "general",
+            sequence: ["search_token", "get_token_metadata"],
+          }),
+          toolCalls: [],
+          usage: {},
+        };
+      }
+      if (payload.phase === "select_tools") {
+        const attempted = new Set(payload.attemptedTools ?? []);
+        if (!attempted.has("search_token")) {
+          return {
+            text: "",
+            toolCalls: [{ id: "s1", name: "search_token", arguments: { keyword: MARSCOIN } }],
+            usage: {},
+          };
+        }
+        if (!attempted.has("get_token_metadata")) {
+          return {
+            text: "",
+            toolCalls: [
+              {
+                id: "s2",
+                name: "get_token_metadata",
+                arguments: { chainId: "56", contractAddress: MARSCOIN },
+              },
+            ],
+            usage: {},
+          };
+        }
+        return {
+          text: JSON.stringify({ sufficient: true, reason: "identity retrieved" }),
+          toolCalls: [],
+          usage: {},
+        };
+      }
+      finalPayload = payload;
+      return { text: "Identity was retrieved.", toolCalls: [], usage: {} };
+    },
+  };
+
+  const executeToolFn = async (name) => {
+    if (name === "search_token") {
+      return {
+        ok: true,
+        unique: true,
+        evidence: [
+          {
+            subject: "MARSCOIN",
+            chainId: "56",
+            contractAddress: MARSCOIN,
+            metric: "token_resolution",
+            currentValue: MARSCOIN,
+            supportingData: { name: "Marscoin", symbol: "MARSCOIN", native: false },
+            timestamp: new Date().toISOString(),
+            source: "binance-web3",
+            tool: "test-fake",
+            confidence: "high",
+          },
+        ],
+        resolution: {
+          chainId: "56",
+          contractAddress: MARSCOIN,
+          symbol: "MARSCOIN",
+          name: "Marscoin",
+        },
+      };
+    }
+    if (name === "get_token_metadata") {
+      return {
+        ok: true,
+        evidence: [
+          {
+            subject: "MARSCOIN",
+            chainId: "56",
+            contractAddress: MARSCOIN,
+            metric: "token_identity",
+            currentValue: "MARSCOIN",
+            supportingData: {
+              name: "Marscoin",
+              symbol: "MARSCOIN",
+              chainName: "BNB Smart Chain",
+            },
+            timestamp: new Date().toISOString(),
+            source: "binance-web3",
+            tool: "test-fake",
+            confidence: "high",
+          },
+        ],
+      };
+    }
+    return { ok: true, evidence: [] };
+  };
+
+  const result = await runAgentInvestigation(`Investigate this token: ${MARSCOIN}`, {
+    tokenHint: MARSCOIN,
+    provider,
+    executeToolFn,
+  });
+  assert.equal(result.identity.name, "Marscoin");
+  assert.equal(result.identity.symbol, "MARSCOIN");
+  assert.equal(result.identity.network, "BNB Smart Chain");
+  assert.equal(result.identity.contractAddress, MARSCOIN);
+  assert.equal(result.identity.native, false);
+  assert.equal(finalPayload.tokenIdentity.name, "Marscoin");
+  assert.equal(finalPayload.tokenIdentity.contractAddress, MARSCOIN);
+  assert.ok(!/were not included/i.test(result.answer));
 });

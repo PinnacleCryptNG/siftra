@@ -389,6 +389,7 @@ test("ambiguous search stops without investigating the first hit", async () => {
   assert.ok(!calls.includes("get_price_history"));
   assert.match(result.answer, /uniquely identify/i);
   assert.ok(!/official/i.test(result.answer));
+  assert.equal(result.identity, undefined);
 });
 
 test("provided contract address is used for search even if the question uses a ticker", async () => {

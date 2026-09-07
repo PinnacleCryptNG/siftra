@@ -60,7 +60,9 @@ const PHASE_INSTRUCTIONS = {
     "The deterministic verification results are authoritative; do not contradict or re-rank them. " +
     "If nothing significant was found, say so clearly. State limitations honestly. " +
     "Never identify a wallet or whale as the cause of a move. Never confirm news or announcements. " +
-    "Never describe a LOW audit risk as safe. No investment advice, no price predictions, no hidden reasoning.",
+    "Never describe a LOW audit risk as safe. No investment advice, no price predictions, no hidden reasoning. " +
+    "If tokenIdentity is present, those fields are retrieved evidence — include them and never claim that name, symbol, network, or contract were missing. " +
+    "Do not invent a contract address for native assets. Do not invent identity fields that are null.",
 };
 
 // Map Siftra tool definitions to OpenAI function-calling format.

@@ -213,6 +213,17 @@ export class MockProvider {
       );
     }
 
+    const identity = p.tokenIdentity ?? raw.tokenIdentity;
+    if (identity && (identity.name || identity.symbol || identity.contractAddress || identity.network)) {
+      const parts = [];
+      if (identity.name) parts.push(`name ${identity.name}`);
+      if (identity.symbol) parts.push(`symbol ${identity.symbol}`);
+      if (identity.network) parts.push(`network ${identity.network}`);
+      if (identity.native) parts.push("native asset (no contract)");
+      else if (identity.contractAddress) parts.push(`contract ${identity.contractAddress}`);
+      lines.push(`Retrieved identity: ${parts.join(", ")}.`);
+    }
+
     if (typeof raw.currentPriceUsd === "number") {
       lines.push(
         `Current price $${raw.currentPriceUsd.toFixed(2)}` +

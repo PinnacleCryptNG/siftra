@@ -68,9 +68,19 @@ export type AssetMatch = {
   native?: boolean | null;
 };
 
+export type TokenIdentity = {
+  name?: string | null;
+  symbol?: string | null;
+  network?: string | null;
+  chainId?: string | null;
+  contractAddress?: string | null;
+  native?: boolean;
+};
+
 export type InvestigationResult = {
   investigationId?: string;
   subject?: string | null;
+  identity?: TokenIdentity | null;
   question?: string;
   objective?: string | null;
   status?: InvestigationStatus | string;

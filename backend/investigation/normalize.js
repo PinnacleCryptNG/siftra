@@ -170,6 +170,100 @@ export function normalizeMeta(data, ctx) {
   ];
 }
 
+const NATIVE_PLACEHOLDER = /^0x[eE]{40}$/;
+const CHAIN_NAMES = {
+  1: "Ethereum",
+  56: "BNB Smart Chain",
+  8453: "Base",
+  CT_501: "Solana",
+};
+
+function isEvmAddress(value) {
+  return /^0x[a-fA-F0-9]{40}$/i.test(String(value ?? "").trim());
+}
+
+function isNativePlaceholder(value) {
+  return NATIVE_PLACEHOLDER.test(String(value ?? "").trim());
+}
+
+function firstText(...candidates) {
+  for (const value of candidates) {
+    if (typeof value === "string" && value.trim() !== "") return value.trim();
+  }
+  return null;
+}
+
+function asChainId(value) {
+  if (value === null || value === undefined || value === "") return null;
+  return String(value);
+}
+
+// Resolved identity from retrieved evidence only. Never invented from the
+// question text or a ticker typed by the user.
+export function identityFromEvidence(evidence) {
+  const list = Array.isArray(evidence) ? evidence : [];
+  const identityEv = list.find((e) => e.metric === "token_identity");
+  const resolutionEv = list.find((e) => e.metric === "token_resolution");
+  if (!identityEv && !resolutionEv) return null;
+
+  const idSd =
+    identityEv?.supportingData && typeof identityEv.supportingData === "object"
+      ? identityEv.supportingData
+      : {};
+  const resSd =
+    resolutionEv?.supportingData && typeof resolutionEv.supportingData === "object"
+      ? resolutionEv.supportingData
+      : {};
+
+  const name = firstText(idSd.name, resSd.name);
+  const symbolRaw = firstText(
+    idSd.symbol,
+    typeof identityEv?.currentValue === "string" &&
+      !isEvmAddress(identityEv.currentValue)
+      ? identityEv.currentValue
+      : null,
+    resSd.symbol,
+    resolutionEv?.subject && !isEvmAddress(resolutionEv.subject)
+      ? resolutionEv.subject
+      : null,
+    identityEv?.subject && !isEvmAddress(identityEv.subject)
+      ? identityEv.subject
+      : null,
+  );
+  const symbol = symbolRaw ? symbolRaw.toUpperCase() : null;
+  const chainId = asChainId(identityEv?.chainId) ?? asChainId(resolutionEv?.chainId);
+  const network = firstText(idSd.chainName, chainId ? CHAIN_NAMES[chainId] : null);
+  const native =
+    idSd.nativeAddressFlag === true ||
+    resSd.native === true ||
+    isNativePlaceholder(identityEv?.contractAddress) ||
+    isNativePlaceholder(resolutionEv?.contractAddress) ||
+    isNativePlaceholder(resolutionEv?.currentValue);
+
+  const contractRaw = native
+    ? null
+    : firstText(
+        identityEv?.contractAddress,
+        resolutionEv?.contractAddress,
+        typeof resolutionEv?.currentValue === "string"
+          ? resolutionEv.currentValue
+          : null,
+      );
+  const contractAddress =
+    contractRaw && !isNativePlaceholder(contractRaw) ? contractRaw : null;
+
+  if (!name && !symbol && !contractAddress && !network) return null;
+
+  return {
+    name,
+    symbol,
+    network,
+    chainId,
+    contractAddress,
+    native,
+  };
+}
+
 // rows: raw 2D kline arrays. Returns { candles, evidence }.
 export function normalizeKline(rows, interval, ctx) {
   const candles = (rows ?? [])

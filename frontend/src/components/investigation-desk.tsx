@@ -8,6 +8,7 @@ import { EventLog } from "@/components/event-log";
 import { AmbiguityPicker } from "@/components/ambiguity-picker";
 import { CapabilityState, ErrorState } from "@/components/status-panels";
 import { Conclusion } from "@/components/conclusion";
+import { IdentityPanel } from "@/components/identity-panel";
 import { WhatMatters, pickDominantFinding } from "@/components/what-matters";
 import { FindingsList } from "@/components/findings-list";
 import { EvidencePanel } from "@/components/evidence-panel";
@@ -17,7 +18,7 @@ import { SecurityPanel } from "@/components/security-panel";
 import { LimitationsPanel, MetadataPanel } from "@/components/limitations-panel";
 import { checkBackendHealth, investigate, InvestigateRequestError } from "@/lib/api";
 import { buildInvestigatePayload } from "@/lib/payload";
-import { getCandles, isAmbiguous, isCapabilityLimited } from "@/lib/selectors";
+import { getCandles, getResolvedIdentity, isAmbiguous, isCapabilityLimited } from "@/lib/selectors";
 import { formatTime, unavailable } from "@/lib/format";
 import type { ApiError, AssetMatch, InvestigationResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,7 @@ export function InvestigationDesk() {
   };
 
   const candles = useMemo(() => getCandles(result), [result]);
+  const resolvedIdentity = useMemo(() => getResolvedIdentity(result), [result]);
   const inProgressLast = Boolean(
     result?.limitations?.some((l) => /latest candle is still in progress/i.test(l)),
   );
@@ -137,9 +139,6 @@ export function InvestigationDesk() {
         onChange={setQuery}
         disabled={phase === "waiting"}
         onSubmit={() => void run(query)}
-        onExample={(prompt) => {
-          setQuery(prompt);
-        }}
       />
 
       <main className="mx-auto flex w-full min-w-0 max-w-[1100px] flex-1 flex-col gap-8 px-4 py-6 md:px-6">
@@ -192,6 +191,8 @@ export function InvestigationDesk() {
               status={result.status}
               subject={result.subject}
             />
+
+            {resolvedIdentity ? <IdentityPanel identity={resolvedIdentity} /> : null}
 
             <WhatMatters
               findings={result.rankedFindings ?? []}

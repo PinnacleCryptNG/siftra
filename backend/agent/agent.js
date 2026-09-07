@@ -31,6 +31,7 @@ import {
   verifySignals,
   rankFindings,
 } from "../investigation/signals.js";
+import { identityFromEvidence } from "../investigation/normalize.js";
 
 const MAX_AGENT_ITERATIONS = 5;
 const DEFAULT_CHAIN_ID = "56"; // BSC — Siftra's primary chain in this version
@@ -248,6 +249,7 @@ export async function runAgentInvestigation(question, options = {}) {
       ? { assetResolutionStatus: extra.assetResolutionStatus }
       : {}),
     ...(extra.matches ? { matches: extra.matches } : {}),
+    ...(extra.identity ? { identity: extra.identity } : {}),
     ...(extra.error ? { error: extra.error } : {}),
   });
 
@@ -523,6 +525,8 @@ export async function runAgentInvestigation(question, options = {}) {
     );
   }
 
+  const identity = identityFromEvidence(state.evidence);
+
   const measurements = computeMeasurements(byMetric);
   const candidates = buildSignalCandidates(measurements, idByMetric);
   addEvent(
@@ -550,6 +554,7 @@ export async function runAgentInvestigation(question, options = {}) {
 
   // ── COMPLETED: final answer ───────────────────────────────────────────────
   const raw = buildRawObservations(byMetric);
+  if (identity) raw.tokenIdentity = identity;
   const anyToolFailed = state.toolCalls.some((c) => !c.ok);
   const resolvedOk = state.contractAddress !== null;
   const anyEvidence = state.evidence.length > 0;
@@ -578,6 +583,7 @@ export async function runAgentInvestigation(question, options = {}) {
           }),
         ),
         observationsRaw: raw,
+        tokenIdentity: identity,
         auditSummary,
         limitations: state.limitations,
       }),
@@ -601,5 +607,6 @@ export async function runAgentInvestigation(question, options = {}) {
     observations: { raw, interpretations: [] },
     answer: finalRes.text || null,
     assetResolutionStatus: resolvedOk ? "unique" : undefined,
+    ...(identity ? { identity } : {}),
   });
 }

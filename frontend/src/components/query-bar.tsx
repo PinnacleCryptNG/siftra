@@ -2,7 +2,6 @@
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { EXAMPLE_PROMPTS } from "@/lib/selectors";
 import { isEvmAddress } from "@/lib/payload";
 
 type Props = {
@@ -10,10 +9,9 @@ type Props = {
   onChange: (value: string) => void;
   onSubmit: () => void;
   disabled?: boolean;
-  onExample: (prompt: string) => void;
 };
 
-export function QueryBar({ value, onChange, onSubmit, disabled, onExample }: Props) {
+export function QueryBar({ value, onChange, onSubmit, disabled }: Props) {
   const kind = isEvmAddress(value.trim())
     ? "Contract address — sent as a token investigation"
     : value.trim().length > 0
@@ -62,19 +60,6 @@ export function QueryBar({ value, onChange, onSubmit, disabled, onExample }: Pro
           </Button>
         </div>
         <p className="font-mono text-[11px] text-muted-foreground">{kind}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {EXAMPLE_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              disabled={disabled}
-              onClick={() => onExample(prompt)}
-              className="border border-border bg-background px-2 py-1 text-left font-mono text-[11px] text-muted-foreground hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
       </form>
     </div>
   );

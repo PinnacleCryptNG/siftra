@@ -18,7 +18,7 @@ export function EmptyState() {
           Ask a question. Siftra retrieves evidence, verifies what actually matters, and tells you what can genuinely be concluded.
         </h1>
         <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-          Not a chatbot and not a trading dashboard. Each run uses live Binance evidence. Type above, or use a prompt.
+          Not a chatbot and not a trading dashboard. Each run uses live Binance evidence. Type a question, a ticker, or a contract address above.
         </p>
       </div>
 

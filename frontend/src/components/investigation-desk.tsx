@@ -19,7 +19,7 @@ import { PriceChart } from "@/components/price-chart";
 import { SecurityPanel } from "@/components/security-panel";
 import { LimitationsPanel, MetadataPanel } from "@/components/limitations-panel";
 import { checkBackendHealth, investigate, InvestigateRequestError } from "@/lib/api";
-import { buildInvestigatePayload } from "@/lib/payload";
+import { buildInvestigatePayload, extractEvmAddress } from "@/lib/payload";
 import { getCandles, getResolvedIdentity, isAmbiguous, isCapabilityLimited } from "@/lib/selectors";
 import { formatTime, unavailable } from "@/lib/format";
 import type { ApiError, AssetMatch, InvestigationResult } from "@/lib/types";
@@ -35,6 +35,7 @@ export function InvestigationDesk() {
   const [startedAt, setStartedAt] = useState(0);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [backendUp, setBackendUp] = useState<boolean | null>(null);
+  const [submittedContract, setSubmittedContract] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -101,7 +102,13 @@ export function InvestigationDesk() {
 
   const onSelectMatch = (match: AssetMatch) => {
     if (!match.contractAddress) return;
+    setSubmittedContract(match.contractAddress);
     void run(query, match.contractAddress);
+  };
+
+  const submitQuery = () => {
+    setSubmittedContract(extractEvmAddress(query));
+    void run(query);
   };
 
   const candles = useMemo(() => getCandles(result), [result]);
@@ -120,7 +127,7 @@ export function InvestigationDesk() {
             value={query}
             onChange={setQuery}
             disabled={false}
-            onSubmit={() => void run(query)}
+            onSubmit={submitQuery}
           />
         </div>
         <HomeMeta />
@@ -158,14 +165,20 @@ export function InvestigationDesk() {
         value={query}
         onChange={setQuery}
         disabled={phase === "waiting"}
-        onSubmit={() => void run(query)}
+        onSubmit={submitQuery}
       />
 
       <main className="mx-auto flex w-full min-w-0 max-w-[1100px] flex-1 flex-col gap-8 px-4 py-6 md:px-6">
-        {phase === "waiting" ? <WaitingState startedAt={startedAt} /> : null}
+        {phase === "waiting" ? (
+          <WaitingState
+            startedAt={startedAt}
+            query={query}
+            contractAddress={submittedContract}
+          />
+        ) : null}
 
         {phase === "error" && error ? (
-          <ErrorState error={error} onRetry={() => void run(query)} />
+          <ErrorState error={error} onRetry={submitQuery} />
         ) : null}
 
         {phase === "capability" && result ? (
@@ -198,6 +211,7 @@ export function InvestigationDesk() {
                   setPhase("idle");
                   setResult(null);
                   setSelectedFindingId(null);
+                  setSubmittedContract(null);
                 }}
               >
                 New investigation

@@ -54,17 +54,16 @@ export function HomeMeta() {
 
 export function HomePrinciples() {
   return (
-    <ul className="mt-10 max-w-[720px]">
+    <ul className="mt-10 sm:flex sm:flex-wrap sm:gap-y-1.5">
       {HOME_RULES.map((item, index) => (
         <li
           key={item}
-          className={`py-4 font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase sm:inline sm:border-0 sm:py-0 sm:tracking-[0.12em] ${
+          className={`py-4 font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase sm:inline sm:border-0 sm:py-0 sm:tracking-[0.1em] sm:after:mx-2.5 sm:after:content-['·'] ${
             index < HOME_RULES.length - 1
               ? "border-b border-border/60 sm:border-b-0"
-              : ""
+              : "sm:after:hidden"
           }`}
         >
-          <span className="hidden sm:inline">{index > 0 ? "  ·  " : ""}</span>
           {item}
         </li>
       ))}

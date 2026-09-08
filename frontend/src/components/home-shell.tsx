@@ -31,7 +31,7 @@ export function HomeShell({ children }: { children: ReactNode }) {
         </aside>
 
         <main className="min-w-0 flex-1 overflow-x-hidden px-4 pb-16 pt-10 sm:px-8 sm:pt-10 lg:px-10 lg:pt-12">
-          <div className="w-full max-w-[720px]">{children}</div>
+          <div className="w-full max-w-[800px]">{children}</div>
         </main>
       </div>
     </div>

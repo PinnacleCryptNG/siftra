@@ -36,13 +36,13 @@ export function EmptyState() {
       <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-muted-foreground uppercase">
         Investigation desk
       </p>
-      <h1 className="mt-4 text-[38px] leading-[1.12] font-medium tracking-[-0.03em] text-foreground sm:text-[52px] sm:leading-[1.08] lg:text-[58px]">
-        <span className="sm:hidden">
+      <h1 className="mt-4 font-medium tracking-[-0.03em] text-foreground">
+        <span className="block text-[36px] leading-[1.18] min-[400px]:text-[40px] sm:hidden">
           Investigate crypto
           <br />
           assets before you act.
         </span>
-        <span className="hidden sm:inline">
+        <span className="hidden text-[52px] leading-[1.08] sm:inline lg:text-[58px]">
           Investigate crypto assets
           <br />
           before you act.
@@ -58,7 +58,7 @@ export function EmptyState() {
 
 export function HomePrinciples() {
   return (
-    <ul className="mt-24 grid max-w-[920px] gap-0 sm:mt-28 lg:mt-[112px] lg:grid-cols-4">
+    <ul className="mt-[min(26vh,11rem)] grid max-w-[920px] gap-0 sm:mt-28 lg:mt-[112px] lg:grid-cols-4">
       {HOME_PRINCIPLES.map((item, index) => (
         <li
           key={item.eyebrow}

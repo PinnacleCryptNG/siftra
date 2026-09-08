@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QueryBar } from "@/components/query-bar";
-import { EmptyState, HomePrinciples, PrinciplesStrip } from "@/components/empty-state";
+import { EmptyState, HomeMeta, HomePrinciples, PrinciplesStrip } from "@/components/empty-state";
 import { HomeShell } from "@/components/home-shell";
 import { HomeQuery } from "@/components/home-query";
 import { WaitingState } from "@/components/waiting-state";
@@ -115,7 +115,7 @@ export function InvestigationDesk() {
     return (
       <HomeShell>
         <EmptyState />
-        <div className="mt-10 sm:mt-12">
+        <div className="mt-8 sm:mt-8">
           <HomeQuery
             value={query}
             onChange={setQuery}
@@ -123,6 +123,7 @@ export function InvestigationDesk() {
             onSubmit={() => void run(query)}
           />
         </div>
+        <HomeMeta />
         <HomePrinciples />
       </HomeShell>
     );

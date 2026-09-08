@@ -7,74 +7,65 @@ const PRINCIPLES = [
   "No evidence ≠ fabricated answer",
 ];
 
-const HOME_PRINCIPLES = [
-  {
-    eyebrow: "Live evidence",
-    title: "Available Binance evidence",
-    body: "Real evidence from available Binance capabilities.",
-  },
-  {
-    eyebrow: "Verification first",
-    title: "Evidence before findings",
-    body: "Signals are verified before they become findings.",
-  },
-  {
-    eyebrow: "What matters",
-    title: "Attention, not noise",
-    body: "Siftra prioritizes evidence that deserves attention.",
-  },
-  {
-    eyebrow: "No overclaims",
-    title: "Limits are stated",
-    body: "When the evidence is insufficient, Siftra says so.",
-  },
+const HOME_META = [
+  "Live evidence",
+  "Deterministic verification",
+  "No fabricated findings",
+];
+
+const HOME_RULES = [
+  "Evidence first",
+  "No unsupported causality",
+  "Attention ≠ investment score",
+  "Knows when it doesn't know",
 ];
 
 export function EmptyState() {
   return (
-    <section className="max-w-[680px]">
-      <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-muted-foreground uppercase">
+    <section className="max-w-[640px]">
+      <p className="font-mono text-[10px] tracking-[0.2em] text-muted-foreground uppercase">
         Investigation desk
       </p>
-      <h1 className="mt-4 font-medium tracking-[-0.03em] text-foreground">
-        <span className="block text-[36px] leading-[1.18] min-[400px]:text-[40px] sm:hidden">
-          Investigate crypto
-          <br />
-          assets before you act.
-        </span>
-        <span className="hidden text-[52px] leading-[1.08] sm:inline lg:text-[58px]">
-          Investigate crypto assets
-          <br />
-          before you act.
-        </span>
+      <h1 className="mt-3 text-[28px] leading-[1.2] font-medium tracking-[-0.025em] text-foreground sm:text-[34px] sm:leading-[1.18]">
+        Investigate crypto assets
+        <br />
+        before you act.
       </h1>
-      <p className="mt-6 max-w-[620px] text-[15px] leading-7 text-muted-foreground sm:mt-7 sm:text-[18px] sm:leading-8">
-        Ask a question. Siftra retrieves live evidence, verifies what actually
-        matters, and tells you what can genuinely be concluded.
+      <p className="mt-4 max-w-[540px] text-[14px] leading-6 text-muted-foreground sm:mt-5 sm:text-[15px] sm:leading-7">
+        Ask a question or enter an asset. Siftra retrieves live Binance evidence
+        and reports only what the evidence supports.
       </p>
     </section>
   );
 }
 
+export function HomeMeta() {
+  return (
+    <p className="mt-6 font-mono text-[10px] leading-5 tracking-[0.12em] text-muted-foreground uppercase">
+      <span className="hidden sm:inline">{HOME_META.join("  ·  ")}</span>
+      <span className="flex flex-col gap-1 sm:hidden">
+        {HOME_META.map((item) => (
+          <span key={item}>{item}</span>
+        ))}
+      </span>
+    </p>
+  );
+}
+
 export function HomePrinciples() {
   return (
-    <ul className="mt-[min(26vh,11rem)] grid max-w-[920px] gap-0 sm:mt-28 lg:mt-[112px] lg:grid-cols-4">
-      {HOME_PRINCIPLES.map((item, index) => (
+    <ul className="mt-10 max-w-[720px]">
+      {HOME_RULES.map((item, index) => (
         <li
-          key={item.eyebrow}
-          className={`py-5 lg:px-5 lg:py-0 ${index === 0 ? "lg:pl-0" : ""} ${
-            index < HOME_PRINCIPLES.length - 1
-              ? "border-b border-border/70 lg:border-b-0 lg:border-r"
+          key={item}
+          className={`py-4 font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase sm:inline sm:border-0 sm:py-0 sm:tracking-[0.12em] ${
+            index < HOME_RULES.length - 1
+              ? "border-b border-border/60 sm:border-b-0"
               : ""
           }`}
         >
-          <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
-            {item.eyebrow}
-          </p>
-          <p className="mt-3 text-[14px] leading-5 text-foreground">{item.title}</p>
-          <p className="mt-1.5 max-w-[34ch] text-[13px] leading-5 text-muted-foreground">
-            {item.body}
-          </p>
+          <span className="hidden sm:inline">{index > 0 ? "  ·  " : ""}</span>
+          {item}
         </li>
       ))}
     </ul>

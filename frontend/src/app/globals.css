@@ -141,56 +141,49 @@
 }
 
 .siftra-home {
-  background-color: oklch(0.155 0.007 80);
-  background-image:
-    linear-gradient(oklch(0.85 0.01 80 / 3.5%) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.85 0.01 80 / 3.5%) 1px, transparent 1px);
-  background-size: 56px 56px;
+  background-color: oklch(0.16 0.006 80);
 }
 
 .siftra-live-dot {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 999px;
-  background: oklch(0.72 0.08 155);
+  background: oklch(0.78 0.01 80);
 }
 
 .siftra-nav-active {
-  background: oklch(0.2 0.008 80 / 80%);
+  background: oklch(0.2 0.007 80 / 70%);
 }
 
 .siftra-nav-active::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
-  background: oklch(0.72 0.08 155);
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: oklch(0.78 0.01 80 / 70%);
 }
 
 .siftra-command {
   border: 1px solid oklch(0.85 0.01 80 / 16%);
-  background: oklch(0.18 0.008 80 / 78%);
-  border-radius: 6px;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+  background: oklch(0.19 0.007 80 / 82%);
+  border-radius: 4px;
+  transition: border-color 120ms ease;
 }
 
 .siftra-command:focus-within {
-  border-color: oklch(0.72 0.08 155 / 42%);
-  box-shadow: 0 0 0 1px oklch(0.72 0.08 155 / 18%);
+  border-color: oklch(0.85 0.01 80 / 34%);
 }
 
 .siftra-command-go {
   border: 1px solid oklch(0.85 0.01 80 / 16%);
-  background: oklch(0.24 0.01 80);
-  color: oklch(0.93 0.01 85);
-  border-radius: 4px;
+  background: oklch(0.24 0.008 80);
+  color: oklch(0.9 0.01 85);
+  border-radius: 3px;
 }
 
 .siftra-command-go:hover:not(:disabled) {
-  background: oklch(0.28 0.012 80);
+  background: oklch(0.28 0.01 80);
 }

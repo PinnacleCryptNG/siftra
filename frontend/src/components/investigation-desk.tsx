@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QueryBar } from "@/components/query-bar";
-import { EmptyState, PrinciplesStrip } from "@/components/empty-state";
+import { EmptyState, HomePrinciples, PrinciplesStrip } from "@/components/empty-state";
+import { HomeShell } from "@/components/home-shell";
+import { HomeQuery } from "@/components/home-query";
 import { WaitingState } from "@/components/waiting-state";
 import { EventLog } from "@/components/event-log";
 import { AmbiguityPicker } from "@/components/ambiguity-picker";
@@ -109,6 +111,23 @@ export function InvestigationDesk() {
   );
   const rejected = (result?.signals ?? []).filter((s) => s.status === "rejected");
 
+  if (phase === "idle") {
+    return (
+      <HomeShell>
+        <EmptyState />
+        <div className="mt-10 sm:mt-12">
+          <HomeQuery
+            value={query}
+            onChange={setQuery}
+            disabled={false}
+            onSubmit={() => void run(query)}
+          />
+        </div>
+        <HomePrinciples />
+      </HomeShell>
+    );
+  }
+
   return (
     <div className="flex min-h-full flex-col overflow-x-hidden bg-background">
       <header className="border-b border-border">
@@ -142,8 +161,6 @@ export function InvestigationDesk() {
       />
 
       <main className="mx-auto flex w-full min-w-0 max-w-[1100px] flex-1 flex-col gap-8 px-4 py-6 md:px-6">
-        {phase === "idle" ? <EmptyState /> : null}
-
         {phase === "waiting" ? <WaitingState startedAt={startedAt} /> : null}
 
         {phase === "error" && error ? (

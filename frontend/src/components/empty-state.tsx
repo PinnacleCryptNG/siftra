@@ -7,48 +7,77 @@ const PRINCIPLES = [
   "No evidence ≠ fabricated answer",
 ];
 
+const HOME_PRINCIPLES = [
+  {
+    eyebrow: "Live evidence",
+    title: "Available Binance evidence",
+    body: "Real evidence from available Binance capabilities.",
+  },
+  {
+    eyebrow: "Verification first",
+    title: "Evidence before findings",
+    body: "Signals are verified before they become findings.",
+  },
+  {
+    eyebrow: "What matters",
+    title: "Attention, not noise",
+    body: "Siftra prioritizes evidence that deserves attention.",
+  },
+  {
+    eyebrow: "No overclaims",
+    title: "Limits are stated",
+    body: "When the evidence is insufficient, Siftra says so.",
+  },
+];
+
 export function EmptyState() {
   return (
-    <section className="max-w-3xl space-y-6">
-      <div className="space-y-3">
-        <p className="font-mono text-[10px] font-medium tracking-[0.2em] text-muted-foreground uppercase">
-          Investigation desk
-        </p>
-        <h1 className="text-[1.65rem] leading-snug font-semibold tracking-tight text-foreground sm:text-[2rem] sm:leading-[1.2]">
-          Ask a question. Siftra retrieves evidence, verifies what actually matters, and tells you what can genuinely be concluded.
-        </h1>
-        <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
-          Not a chatbot and not a trading dashboard. Each run uses live Binance evidence. Type a question, a ticker, or a contract address above.
-        </p>
-      </div>
-
-      <dl className="grid gap-px overflow-hidden border border-border bg-border sm:grid-cols-3">
-        <div className="bg-background px-4 py-3">
-          <dt className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-            Live evidence
-          </dt>
-          <dd className="mt-1 text-[13px] leading-5 text-foreground">
-            Market, history, and available audits — not model memory.
-          </dd>
-        </div>
-        <div className="bg-background px-4 py-3">
-          <dt className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-            Verified first
-          </dt>
-          <dd className="mt-1 text-[13px] leading-5 text-foreground">
-            Signals are checked against evidence before they become findings.
-          </dd>
-        </div>
-        <div className="bg-background px-4 py-3">
-          <dt className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground uppercase">
-            Honest limits
-          </dt>
-          <dd className="mt-1 text-[13px] leading-5 text-foreground">
-            Ranked by attention. If the evidence is thin, Siftra says so.
-          </dd>
-        </div>
-      </dl>
+    <section className="max-w-[680px]">
+      <p className="font-mono text-[11px] font-medium tracking-[0.22em] text-muted-foreground uppercase">
+        Investigation desk
+      </p>
+      <h1 className="mt-4 text-[38px] leading-[1.12] font-medium tracking-[-0.03em] text-foreground sm:text-[52px] sm:leading-[1.08] lg:text-[58px]">
+        <span className="sm:hidden">
+          Investigate crypto
+          <br />
+          assets before you act.
+        </span>
+        <span className="hidden sm:inline">
+          Investigate crypto assets
+          <br />
+          before you act.
+        </span>
+      </h1>
+      <p className="mt-6 max-w-[620px] text-[15px] leading-7 text-muted-foreground sm:mt-7 sm:text-[18px] sm:leading-8">
+        Ask a question. Siftra retrieves live evidence, verifies what actually
+        matters, and tells you what can genuinely be concluded.
+      </p>
     </section>
+  );
+}
+
+export function HomePrinciples() {
+  return (
+    <ul className="mt-24 grid max-w-[920px] gap-0 sm:mt-28 lg:mt-[112px] lg:grid-cols-4">
+      {HOME_PRINCIPLES.map((item, index) => (
+        <li
+          key={item.eyebrow}
+          className={`py-5 lg:px-5 lg:py-0 ${index === 0 ? "lg:pl-0" : ""} ${
+            index < HOME_PRINCIPLES.length - 1
+              ? "border-b border-border/70 lg:border-b-0 lg:border-r"
+              : ""
+          }`}
+        >
+          <p className="font-mono text-[10px] tracking-[0.18em] text-muted-foreground uppercase">
+            {item.eyebrow}
+          </p>
+          <p className="mt-3 text-[14px] leading-5 text-foreground">{item.title}</p>
+          <p className="mt-1.5 max-w-[34ch] text-[13px] leading-5 text-muted-foreground">
+            {item.body}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -24,6 +24,7 @@ import { getCandles, getResolvedIdentity, isAmbiguous, isCapabilityLimited } fro
 import { formatTime, unavailable } from "@/lib/format";
 import type { ApiError, AssetMatch, InvestigationResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { AskAomiPanel, AskAomiProvider, AskAomiLauncher } from "@/components/ask-aomi";
 
 type Phase = "idle" | "waiting" | "ambiguity" | "capability" | "error" | "result";
 
@@ -118,8 +119,8 @@ export function InvestigationDesk() {
   );
   const rejected = (result?.signals ?? []).filter((s) => s.status === "rejected");
 
-  if (phase === "idle") {
-    return (
+  const desk =
+    phase === "idle" ? (
       <HomeShell>
         <EmptyState />
         <div className="mt-8 sm:mt-8">
@@ -131,12 +132,12 @@ export function InvestigationDesk() {
           />
         </div>
         <HomeMeta />
+        <div className="mt-10">
+          <AskAomiPanel />
+        </div>
         <HomePrinciples />
       </HomeShell>
-    );
-  }
-
-  return (
+    ) : (
     <div className="flex min-h-full flex-col overflow-x-hidden bg-background">
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-[1400px] items-start justify-between gap-4 px-4 py-3 md:px-6">
@@ -146,17 +147,20 @@ export function InvestigationDesk() {
               Ask a question. Retrieve evidence. Verify what matters. Conclude only what the evidence supports.
             </p>
           </div>
-          <div className="shrink-0 text-right">
-            <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
-              Backend
-            </p>
-            <p className="font-mono text-[11px] text-foreground">
-              {backendUp === null
-                ? "Checking"
-                : backendUp
-                  ? "Reachable"
-                  : "Unreachable"}
-            </p>
+          <div className="flex shrink-0 items-center gap-3">
+            <AskAomiLauncher />
+            <div className="hidden text-right sm:block">
+              <p className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
+                Backend
+              </p>
+              <p className="font-mono text-[11px] text-foreground">
+                {backendUp === null
+                  ? "Checking"
+                  : backendUp
+                    ? "Reachable"
+                    : "Unreachable"}
+              </p>
+            </div>
           </div>
         </div>
       </header>
@@ -217,6 +221,11 @@ export function InvestigationDesk() {
                 New investigation
               </Button>
             </div>
+
+            <AskAomiPanel
+              heading="Act on this investigation"
+              lede="Siftra reported what the evidence supports. Aomi can read the address on Base, simulate a swap, or check approval risk before anything is signed."
+            />
 
             <Conclusion
               answer={result.answer}
@@ -289,5 +298,9 @@ export function InvestigationDesk() {
 
       <PrinciplesStrip />
     </div>
+    );
+
+  return (
+    <AskAomiProvider address={submittedContract}>{desk}</AskAomiProvider>
   );
 }

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
+import { AskAomiLauncher } from "@/components/ask-aomi";
 
 export function HomeShell({ children }: { children: ReactNode }) {
   return (
@@ -13,11 +14,13 @@ export function HomeShell({ children }: { children: ReactNode }) {
             AI Crypto Investigation Desk
           </p>
         </div>
-        <p className="flex shrink-0 items-center gap-2 font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
-          <span className="siftra-live-dot" aria-hidden />
-          <span className="sm:hidden">Live</span>
-          <span className="hidden sm:inline">Live · Binance Evidence</span>
-        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <AskAomiLauncher />
+          <p className="hidden items-center gap-2 font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase sm:flex">
+            <span className="siftra-live-dot" aria-hidden />
+            Live · Binance Evidence
+          </p>
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">

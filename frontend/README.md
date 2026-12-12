@@ -19,6 +19,27 @@ The desk is served at `http://127.0.0.1:4627`. Browser calls go to
 (`SIFTRA_BACKEND_URL`, default `http://127.0.0.1:4617`). There is no
 second investigation API.
 
+## Ask Aomi
+
+The desk can hand a finished investigation to Aomi. **Ask Aomi** opens a
+drawer in public guest mode (`@aomi-labs/widget`). No API key and no wallet
+are required to chat. Starter prompts send a real message: Base gas, a token
+or wallet read, a simulated 1 USDC swap, and an approval-risk check. The
+widget offers Base, then Ethereum. Wallet connect stays in the Aomi sidebar
+and is only needed when a transaction must be signed.
+
+Optional environment variables, left empty for guest mode:
+
+```
+NEXT_PUBLIC_AOMI_BASE_URL=
+NEXT_PUBLIC_AOMI_AGENT=
+NEXT_PUBLIC_AOMI_API_KEY=
+```
+
+See `.env.example`. Set `NEXT_PUBLIC_AOMI_BASE_URL` only for another Aomi
+deployment, `NEXT_PUBLIC_AOMI_AGENT` for an agent other than `aomi/main`, and
+`NEXT_PUBLIC_AOMI_API_KEY` only for a partner agent whose key may be public.
+
 ## Payloads
 
 | Input | Body sent |

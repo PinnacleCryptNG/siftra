@@ -105,6 +105,8 @@ Do not set `PORT`. After deploy, `GET https://YOUR-RAILWAY-URL/health` must retu
 
 **Frontend (Vercel):** one project, Root Directory `frontend`, variable `SIFTRA_BACKEND_URL=https://YOUR-RAILWAY-URL`. Do not put `OPENAI_API_KEY` on Vercel.
 
+Ask Aomi is optional and starts in public guest mode. Leave `NEXT_PUBLIC_AOMI_BASE_URL`, `NEXT_PUBLIC_AOMI_AGENT`, and `NEXT_PUBLIC_AOMI_API_KEY` empty (see `frontend/.env.example`). The desk then uses `https://aomi.chat` and `aomi/main` on Base and Ethereum. A wallet is connected in the Aomi sidebar only when a transaction needs a signature.
+
 ## API
 
 `POST /investigate`
